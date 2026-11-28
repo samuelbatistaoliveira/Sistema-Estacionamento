@@ -1,6 +1,6 @@
 # movimentacao-service (C# / ASP.NET Core)
 
-Microsserviço de **Movimentação (entrada e saída)** do Sistema de Estacionamento. Usa o [Banco Operacional](../banco-operacional), compartilhado só com o `reservas-service`.
+Microsserviço de **Movimentação (entrada e saída)** do Sistema de Estacionamento. Usa o seu próprio banco, o [Banco de Movimentação](../banco-movimentacao); as reservas são consultadas pela API do `reservas-service`.
 
 ## Fluxo
 
@@ -8,7 +8,7 @@ Microsserviço de **Movimentação (entrada e saída)** do Sistema de Estacionam
 
 1. Busca o veículo pela placa no **Cadastro** (não cadastrado → `400`).
 2. Recusa se o veículo já tem movimentação aberta (`409`).
-3. Procura no Banco Operacional uma reserva `CONFIRMADA` do veículo valendo agora (aceita chegar até 15 min antes do início).
+3. Consulta no `reservas-service` (`GET /reservas/vigentes`) uma reserva `CONFIRMADA` do veículo valendo agora (aceita chegar até 15 min antes do início).
 4. Ocupa a vaga no **Vagas**: primeiro a vaga reservada; se ela estiver ocupada, outra livre do mesmo tipo. Vagas com reserva confirmada de **outro** veículo valendo agora são puladas.
 5. Grava a movimentação `ABERTA` e marca a reserva como `CONCLUIDA`, na mesma transação. Se a gravação falhar, a vaga é liberada de volta.
 
@@ -29,14 +29,14 @@ Exemplos prontos em [`MovimentacaoService.http`](src/MovimentacaoService/Movimen
 
 ## Executar
 
-Pré-requisitos: .NET SDK 10 e o Banco Operacional no ar (`docker compose up -d` em `../banco-operacional`).
+Pré-requisitos: .NET SDK 10 e o Banco de Movimentação no ar (`docker compose up -d` em `../banco-movimentacao`) e o `reservas-service` rodando.
 
 ```
 dotnet run --project src/MovimentacaoService      # sobe em http://localhost:8084
 dotnet test tests/MovimentacaoService.Tests
 ```
 
-Endereços dos outros serviços e a connection string ficam em `appsettings.json` e podem ser sobrescritos por variáveis de ambiente, por exemplo `Servicos__Vagas=http://vagas:8082` ou `ConnectionStrings__Operacional=...`.
+Endereços dos outros serviços e a connection string ficam em `appsettings.json` e podem ser sobrescritos por variáveis de ambiente, por exemplo `Servicos__Vagas=http://vagas:8082` ou `ConnectionStrings__Movimentacao=...`.
 
 ## Contrato esperado do pagamentos-service
 

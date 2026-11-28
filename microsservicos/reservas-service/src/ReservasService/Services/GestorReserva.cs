@@ -10,7 +10,7 @@ public record NovaReservaRequest(long ClienteId, long VeiculoId, long VagaId, Da
 
 // Controller (GRASP) e Creator de Reserva: coordena Cadastro, Vagas, Tarifação e Pagamentos.
 public class GestorReserva(
-    OperacionalDbContext db,
+    ReservasDbContext db,
     CadastroClient cadastro,
     VagasClient vagas,
     TarifacaoClient tarifacao,
@@ -99,6 +99,24 @@ public class GestorReserva(
         reserva.Cancelar(DateTime.UtcNow);
         await db.SaveChangesAsync();
         return reserva;
+    }
+
+    public async Task<Reserva> ConcluirAsync(int id)
+    {
+        var reserva = await BuscarAsync(id);
+        reserva.Concluir();
+        await db.SaveChangesAsync();
+        return reserva;
+    }
+
+    // reservas CONFIRMADA valendo agora, aceitando chegada até `antecedencia` antes do início
+    public Task<List<Reserva>> ListarVigentesAsync(TimeSpan antecedencia)
+    {
+        var agora = DateTime.UtcNow;
+        var limite = agora + antecedencia;
+        return db.Reservas.AsNoTracking()
+            .Where(r => r.Status == StatusReserva.CONFIRMADA && r.DataInicio <= limite && r.DataFim > agora)
+            .ToListAsync();
     }
 
     public async Task<Reserva> BuscarAsync(int id) =>

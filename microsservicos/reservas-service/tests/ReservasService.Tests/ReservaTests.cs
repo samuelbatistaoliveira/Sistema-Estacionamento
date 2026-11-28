@@ -44,4 +44,15 @@ public class ReservaTests
         var r = new Reserva { Status = status, DataInicio = Inicio };
         Assert.Equal(409, Assert.Throws<ErroNegocioException>(() => r.Cancelar(Inicio.AddDays(-1))).Status);
     }
+
+    [Fact]
+    public void Concluir_so_aceita_confirmada()
+    {
+        var r = new Reserva { Status = StatusReserva.CONFIRMADA };
+        r.Concluir();
+        Assert.Equal(StatusReserva.CONCLUIDA, r.Status);
+
+        Assert.Equal(409, Assert.Throws<ErroNegocioException>(() => r.Concluir()).Status);
+        Assert.Equal(409, Assert.Throws<ErroNegocioException>(() => new Reserva { Status = StatusReserva.PENDENTE }.Concluir()).Status);
+    }
 }

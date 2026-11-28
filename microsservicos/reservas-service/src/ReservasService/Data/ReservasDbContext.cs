@@ -3,8 +3,8 @@ using ReservasService.Models;
 
 namespace ReservasService.Data;
 
-// Banco Operacional, compartilhado com o movimentacao-service. O esquema vem de microsservicos/banco-operacional/init.sql.
-public class OperacionalDbContext(DbContextOptions<OperacionalDbContext> options) : DbContext(options)
+// Banco de Reservas, exclusivo do reservas-service. O esquema vem de microsservicos/banco-reservas/init.sql.
+public class ReservasDbContext(DbContextOptions<ReservasDbContext> options) : DbContext(options)
 {
     public DbSet<Reserva> Reservas => Set<Reserva>();
 

@@ -1,0 +1,18 @@
+# Sobe o Banco de Movimentação (PostgreSQL), usado somente pelo movimentacao-service.
+# Uso: docker compose up -d   (a partir desta pasta)
+services:
+  banco-movimentacao:
+    image: postgres:17
+    container_name: banco-movimentacao
+    environment:
+      POSTGRES_DB: movimentacao_db
+      POSTGRES_USER: ${DB_USER:-movimentacao}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-movimentacao}
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - dados-movimentacao:/var/lib/postgresql/data
+
+volumes:
+  dados-movimentacao:

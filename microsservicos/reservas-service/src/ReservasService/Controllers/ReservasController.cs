@@ -20,6 +20,13 @@ public class ReservasController(GestorReserva gestor) : ControllerBase
     [HttpGet]
     public Task<List<Reserva>> Listar([FromQuery] long? clienteId) => gestor.ListarAsync(clienteId);
 
+    [HttpGet("vigentes")]
+    public Task<List<Reserva>> Vigentes([FromQuery] int antecedenciaMinutos = 0) =>
+        gestor.ListarVigentesAsync(TimeSpan.FromMinutes(Math.Max(0, antecedenciaMinutos)));
+
+    [HttpPut("{id:int}/concluir")]
+    public Task<Reserva> Concluir(int id) => gestor.ConcluirAsync(id);
+
     [HttpGet("{id:int}")]
     public Task<Reserva> Buscar(int id) => gestor.BuscarAsync(id);
 

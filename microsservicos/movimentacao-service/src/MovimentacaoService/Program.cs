@@ -11,7 +11,7 @@ var config = builder.Configuration;
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-builder.Services.AddDbContext<OperacionalDbContext>(o => o.UseNpgsql(config.GetConnectionString("Operacional")));
+builder.Services.AddDbContext<MovimentacaoDbContext>(o => o.UseNpgsql(config.GetConnectionString("Movimentacao")));
 
 void Cliente<T>(string chave) where T : class =>
     builder.Services.AddHttpClient<T>(c =>
@@ -23,6 +23,7 @@ Cliente<CadastroClient>("Cadastro");
 Cliente<VagasClient>("Vagas");
 Cliente<TarifacaoClient>("Tarifacao");
 Cliente<PagamentosClient>("Pagamentos");
+Cliente<ReservasClient>("Reservas");
 
 builder.Services.AddScoped<GestorMovimentacao>();
 

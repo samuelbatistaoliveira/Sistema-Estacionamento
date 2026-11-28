@@ -26,3 +26,10 @@ Content-Type: application/json
 
 ### Cancelar
 PUT {{base}}/reservas/1/cancelar
+
+
+### Reservas vigentes (usado pela Movimentação)
+GET {{base}}/reservas/vigentes?antecedenciaMinutos=15
+
+### Concluir reserva (usado pela Movimentação na entrada)
+PUT {{base}}/reservas/1/concluir

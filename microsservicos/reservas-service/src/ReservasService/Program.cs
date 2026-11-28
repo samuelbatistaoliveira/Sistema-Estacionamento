@@ -11,7 +11,7 @@ var config = builder.Configuration;
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-builder.Services.AddDbContext<OperacionalDbContext>(o => o.UseNpgsql(config.GetConnectionString("Operacional")));
+builder.Services.AddDbContext<ReservasDbContext>(o => o.UseNpgsql(config.GetConnectionString("Reservas")));
 
 void Cliente<T>(string chave) where T : class =>
     builder.Services.AddHttpClient<T>(c =>

@@ -31,6 +31,14 @@ public class Reserva
         PagamentoId = pagamentoId;
     }
 
+    // chamado pela Movimentação quando o veículo entra usando a reserva
+    public void Concluir()
+    {
+        if (Status != StatusReserva.CONFIRMADA)
+            throw new ErroNegocioException(409, $"Só reservas CONFIRMADA podem ser concluídas (atual: {Status}).");
+        Status = StatusReserva.CONCLUIDA;
+    }
+
     public void Cancelar(DateTime agora)
     {
         if (Status is not (StatusReserva.PENDENTE or StatusReserva.CONFIRMADA))

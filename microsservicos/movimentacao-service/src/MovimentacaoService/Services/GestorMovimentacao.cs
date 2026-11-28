@@ -6,9 +6,10 @@ using MovimentacaoService.Models;
 
 namespace MovimentacaoService.Services;
 
-// Controller (GRASP) e Creator de Movimentacao: coordena Cadastro, Vagas, Tarifação, Pagamentos e as reservas do Banco Operacional.
+// Controller (GRASP) e Creator de Movimentacao: coordena Cadastro, Vagas, Tarifação, Pagamentos e o reservas-service.
 public class GestorMovimentacao(
-    OperacionalDbContext db,
+    MovimentacaoDbContext db,
+    ReservasClient reservas,
     CadastroClient cadastro,
     VagasClient vagas,
     TarifacaoClient tarifacao,
@@ -28,12 +29,9 @@ public class GestorMovimentacao(
             throw new ErroNegocioException(409, "Este veículo já está dentro do estacionamento.");
 
         var agora = DateTime.UtcNow;
-        var limite = agora + ToleranciaEntrada;
 
         // reservas confirmadas valendo agora (dentro da tolerância de chegada antecipada)
-        var reservasVigentes = await db.Reservas
-            .Where(r => r.Status == StatusReserva.CONFIRMADA && r.DataInicio <= limite && r.DataFim > agora)
-            .ToListAsync();
+        var reservasVigentes = await reservas.ListarVigentesAsync(ToleranciaEntrada);
         var reserva = reservasVigentes.Where(r => r.VeiculoId == veiculo.Id).MinBy(r => r.DataInicio);
         var vagasReservadasPorOutros = reservasVigentes.Where(r => r.VeiculoId != veiculo.Id).Select(r => r.VagaId).ToHashSet();
 
@@ -64,8 +62,6 @@ public class GestorMovimentacao(
             Status = StatusMovimentacao.ABERTA,
         };
         db.Movimentacoes.Add(movimentacao);
-        if (reserva != null)
-            reserva.Status = StatusReserva.CONCLUIDA; // mesma transação do INSERT da movimentação
 
         try
         {
@@ -78,6 +74,9 @@ public class GestorMovimentacao(
                 throw new ErroNegocioException(409, "Este veículo já está dentro do estacionamento.");
             throw;
         }
+
+        if (reserva != null)
+            await ConcluirReservaSemFalharAsync(reserva.Id);
         return movimentacao;
     }
 
@@ -90,7 +89,7 @@ public class GestorMovimentacao(
 
         var agora = DateTime.UtcNow;
         DateTime? fimReserva = movimentacao.ReservaId is { } reservaId
-            ? (await db.Reservas.FindAsync(reservaId))?.DataFim
+            ? (await reservas.BuscarAsync(reservaId))?.DataFim
             : null;
 
         int minutos = Movimentacao.MinutosCobraveis(movimentacao.DataHoraEntrada, agora, fimReserva);
@@ -132,6 +131,19 @@ public class GestorMovimentacao(
         if (normalizada.Length == 0)
             throw new ErroNegocioException(400, "Informe a placa.");
         return normalizada;
+    }
+
+    // a entrada já está registrada; se o reservas-service estiver fora, só registra para correção manual
+    private async Task ConcluirReservaSemFalharAsync(int reservaId)
+    {
+        try
+        {
+            await reservas.ConcluirAsync(reservaId);
+        }
+        catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException)
+        {
+            logger.LogError(e, "Não foi possível concluir a reserva {ReservaId} no reservas-service; concluir manualmente.", reservaId);
+        }
     }
 
     private async Task LiberarVagaSemFalharAsync(long vagaId)

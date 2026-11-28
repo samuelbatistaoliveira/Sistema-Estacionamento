@@ -1,0 +1,18 @@
+# Sobe o Banco de Reservas (PostgreSQL), usado somente pelo reservas-service.
+# Uso: docker compose up -d   (a partir desta pasta)
+services:
+  banco-reservas:
+    image: postgres:17
+    container_name: banco-reservas
+    environment:
+      POSTGRES_DB: reservas_db
+      POSTGRES_USER: ${DB_USER:-reservas}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-reservas}
+    ports:
+      - "5433:5432"   # 5433 para não colidir com um Postgres local
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - dados-reservas:/var/lib/postgresql/data
+
+volumes:
+  dados-reservas:
