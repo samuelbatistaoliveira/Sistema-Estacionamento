@@ -1,5 +1,4 @@
-import os
-import httpx
+from decimal import Decimal
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -9,17 +8,16 @@ from database import engine
 
 app = FastAPI(title="Microsserviço de Pagamentos")
 
-TARIFACAO_URL = os.getenv(
-    "TARIFACAO_URL",
-    "http://127.0.0.1:8001"
-)
-
 
 class CriarPagamento(BaseModel):
-    movimentacao_id: int = Field(gt=0)
-    tipo_veiculo: str
-    minutos: int = Field(gt=0)
-    forma_pagamento: str
+    origem: str
+    referencia_id: int = Field(gt=0)
+    valor: Decimal = Field(
+        gt=0,
+        max_digits=10,
+        decimal_places=2
+    )
+    metodo: str
 
 
 @app.get("/")
@@ -55,67 +53,50 @@ def consultar_pagamento(id: int):
 
         return dict(resultado)
 
+
 @app.post("/pagamentos", status_code=201)
 def criar_pagamento(dados: CriarPagamento):
-    forma = dados.forma_pagamento.strip().lower()
+    origem = dados.origem.strip().upper()
+    metodo = dados.metodo.strip().upper()
 
-    if forma not in ["pix", "cartao", "dinheiro"]:
+    if origem not in ["MOVIMENTACAO", "RESERVA"]:
         raise HTTPException(
             status_code=400,
-            detail="Forma de pagamento inválida"
+            detail="Origem do pagamento inválida"
         )
 
-    try:
-        resposta = httpx.post(
-            f"{TARIFACAO_URL}/tarifas/calcular",
-            json={
-                "tipo_veiculo": dados.tipo_veiculo,
-                "minutos": dados.minutos
-            },
-            timeout=10.0
-        )
-
-    except httpx.RequestError:
-        raise HTTPException(
-            status_code=503,
-            detail="Microsserviço de Tarifação indisponível"
-        )
-
-    if resposta.status_code == 400:
+    if metodo not in ["PIX", "CARTAO", "DINHEIRO"]:
         raise HTTPException(
             status_code=400,
-            detail="Tipo de veículo inválido"
+            detail="Método de pagamento inválido"
         )
-
-    if resposta.status_code != 200:
-        raise HTTPException(
-            status_code=502,
-            detail="Erro ao consultar a Tarifação"
-        )
-
-    valor = resposta.json()["valor_total"]
 
     try:
         with engine.begin() as connection:
             resultado = connection.execute(
                 text("""
                     INSERT INTO pagamentos (
-                        movimentacao_id,
+                        origem,
+                        referencia_id,
                         valor,
-                        forma_pagamento,
-                        status
+                        metodo,
+                        status,
+                        data_pagamento
                     )
                     VALUES (
-                        :movimentacao_id,
+                        :origem,
+                        :referencia_id,
                         :valor,
-                        :forma_pagamento,
-                        'pendente'
+                        :metodo,
+                        'APROVADO',
+                        NOW()
                     )
                 """),
                 {
-                    "movimentacao_id": dados.movimentacao_id,
-                    "valor": valor,
-                    "forma_pagamento": forma
+                    "origem": origem,
+                    "referencia_id": dados.referencia_id,
+                    "valor": dados.valor,
+                    "metodo": metodo
                 }
             )
 
@@ -125,55 +106,15 @@ def criar_pagamento(dados: CriarPagamento):
         if erro.orig.args[0] == 1062:
             raise HTTPException(
                 status_code=409,
-                detail="Já existe um pagamento para essa movimentação"
+                detail="Já existe um pagamento para essa referência"
             )
         raise
 
     return {
-        "id": pagamento_id,
-        "movimentacao_id": dados.movimentacao_id,
-        "valor": valor,
-        "forma_pagamento": forma,
-        "status": "pendente"
+        "id": str(pagamento_id),
+        "origem": origem,
+        "referencia_id": dados.referencia_id,
+        "valor": float(dados.valor),
+        "metodo": metodo,
+        "status": "APROVADO"
     }
-
-@app.patch("/pagamentos/{id}/confirmar")
-def confirmar_pagamento(id: int):
-    with engine.begin() as connection:
-        pagamento = connection.execute(
-            text("""
-                SELECT * FROM pagamentos
-                WHERE id = :id
-                FOR UPDATE
-            """),
-            {"id": id}
-        ).mappings().first()
-
-        if pagamento is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Pagamento não encontrado"
-            )
-
-        if pagamento["status"] != "pendente":
-            raise HTTPException(
-                status_code=409,
-                detail="O pagamento não está pendente"
-            )
-
-        connection.execute(
-            text("""
-                UPDATE pagamentos
-                SET status = 'pago',
-                    data_pagamento = NOW()
-                WHERE id = :id
-            """),
-            {"id": id}
-        )
-
-        resultado = connection.execute(
-            text("SELECT * FROM pagamentos WHERE id = :id"),
-            {"id": id}
-        ).mappings().first()
-
-        return dict(resultado)
