@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema de Estacionamento</title>
+<style>
+:root{--asfalto:#1b222b;--fundo:#eceff3;--card:#fff;--tinta:#1b222b;--suave:#5b6675;--linha:#d3d9e1;--tinta-faixa:#f2b705;--livre:#2a7d4f;--ocupada:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font-family:Bahnschrift,"Segoe UI",system-ui,sans-serif;font-size:15px;line-height:1.45}
+header{background:var(--asfalto);color:#fff;padding:18px 24px 14px;border-bottom:5px solid var(--tinta-faixa)}
+header h1{margin:0;font-size:22px;font-weight:600}
+header p{margin:2px 0 10px;color:#aab4c2;font-size:13px}
+.status{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;align-items:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#7b8696;margin-right:6px}
+.dot.on{background:#43c07a}.dot.off{background:#e5534b}
+main{max-width:980px;margin:0 auto;padding:16px}
+details{background:var(--card);border:1px solid var(--linha);border-radius:6px;padding:10px 14px;margin-bottom:12px}
+summary{cursor:pointer;font-weight:600}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px}
+nav button{background:transparent;border:0;border-bottom:3px solid transparent;padding:8px 14px;font:inherit;font-weight:600;color:var(--suave);cursor:pointer}
+nav button.ativa{color:var(--tinta);border-bottom-color:var(--tinta-faixa)}
+.card{background:var(--card);border:1px solid var(--linha);border-radius:6px;padding:16px;margin-bottom:12px}
+h2{margin:0 0 10px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--suave)}
+input,select{font:inherit;padding:8px;border:1px solid var(--linha);border-radius:4px;color:var(--tinta);background:#fff;width:100%}
+button{font:inherit;font-weight:600;padding:8px 14px;border-radius:4px;border:1px solid var(--asfalto);background:var(--tinta-faixa);color:var(--asfalto);cursor:pointer}
+button.sec{background:#fff}
+button.peq{padding:4px 10px;font-size:13px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #1f5fa8;outline-offset:2px}
+.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.linha label{flex:1;min-width:180px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--linha)}
+th{color:var(--suave);font-weight:600}
+.vazio{color:var(--suave);padding:12px 8px}
+#msg{min-height:0;margin-bottom:12px}
+#msg div{padding:10px 14px;border-radius:4px;border-left:5px solid}
+#msg .ok{background:#e4f4ea;border-color:var(--livre)}
+#msg .erro{background:#fbe7e5;border-color:var(--ocupada)}
+.painel{display:none}.painel.ativa{display:block}
+.baias{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.baia{border:3px solid var(--tinta-faixa);border-bottom:0;border-radius:4px 4px 0 0;padding:10px;background:#f9fafb;min-height:150px;display:flex;flex-direction:column;gap:6px}
+.baia.ocupada{background:repeating-linear-gradient(135deg,#e9ecf0 0 8px,#f9fafb 8px 16px)}
+.baia b{font-size:26px;line-height:1}
+.baia small{color:var(--suave)}
+.sit{font-weight:600}.sit.livre{color:var(--livre)}.sit.ocupada{color:var(--ocupada)}
+.baia .acao{margin-top:auto;display:flex;flex-direction:column;gap:6px}
+.ajuda{color:var(--suave);font-size:13px;margin:0 0 10px}
+@media (prefers-reduced-motion:no-preference){button{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sistema de Estacionamento</h1>
+  <p>Frontend dos microsserviços: Clientes e Veículos, Vagas e demais serviços da equipe</p>
+  <div class="status">
+    <span><span class="dot" id="st-clientes"></span>Clientes e Veículos</span>
+    <span><span class="dot" id="st-vagas"></span>Vagas</span>
+    <button class="sec peq" id="btnTestar">Testar conexão</button>
+  </div>
+</header>
+
+<main>
+  <details>
+    <summary>Endereços dos serviços</summary>
+    <div class="grid" style="margin-top:10px">
+      <label>Clientes e Veículos<input id="url-clientes"></label>
+      <label>Vagas<input id="url-vagas"></label>
+    </div>
+    <p class="ajuda">Local: portas 8081 e 8082. Na nuvem, troque pelos endereços públicos e clique em Testar conexão.</p>
+  </details>
+
+  <nav>
+    <button class="aba ativa" data-aba="clientes">Clientes</button>
+    <button class="aba" data-aba="veiculos">Veículos</button>
+    <button class="aba" data-aba="vagas">Vagas</button>
+    <button class="aba" data-aba="equipe">Serviços da equipe</button>
+  </nav>
+
+  <div id="msg" role="status" aria-live="polite"></div>
+
+  <!-- CLIENTES -->
+  <section class="painel ativa" id="aba-clientes">
+    <div class="card">
+      <h2 id="tituloCliente">Cadastrar cliente</h2>
+      <input type="hidden" id="cId">
+      <div class="grid">
+        <label>Nome<input id="cNome"></label>
+        <label>CPF<input id="cCpf"></label>
+        <label>Telefone<input id="cTelefone"></label>
+        <label>Endereço<input id="cEndereco"></label>
+      </div>
+      <div class="linha"><button id="btnSalvarCliente">Salvar cliente</button><button class="sec" id="btnLimparCliente">Limpar</button></div>
+    </div>
+    <div class="card">
+      <h2>Clientes cadastrados</h2>
+      <table><thead><tr><th>Id</th><th>Nome</th><th>CPF</th><th>Telefone</th><th>Endereço</th><th></th></tr></thead>
+      <tbody id="listaClientes"></tbody></table>
+    </div>
+  </section>
+
+  <!-- VEICULOS -->
+  <section class="painel" id="aba-veiculos">
+    <div class="card">
+      <h2>Cadastrar veículo</h2>
+      <div class="grid">
+        <label>Modelo<input id="vModelo"></label>
+        <label>Marca<input id="vMarca"></label>
+        <label>Cor<input id="vCor"></label>
+        <label>Placa<input id="vPlaca"></label>
+        <label>Tipo<select id="vTipo"><option value="CARRO">Carro</option><option value="MOTO">Moto</option></select></label>
+        <label>Dono (cliente)<select id="vCliente"></select></label>
+      </div>
+      <button id="btnSalvarVeiculo">Salvar veículo</button>
+    </div>
+    <div class="card">
+      <h2>Buscar veículo pela placa</h2>
+      <div class="linha"><label>Placa<input id="vBusca"></label><button id="btnBuscarPlaca">Buscar</button></div>
+      <p id="resultadoPlaca" class="ajuda" style="margin-top:10px"></p>
+    </div>
+    <div class="card">
+      <h2>Veículos de um cliente</h2>
+      <div class="linha"><label>Cliente<select id="vListaCliente"></select></label><button id="btnListarVeiculos">Listar veículos</button></div>
+      <table style="margin-top:10px"><thead><tr><th>Id</th><th>Placa</th><th>Marca e modelo</th><th>Cor</th><th>Tipo</th></tr></thead>
+      <tbody id="listaVeiculos"></tbody></table>
+    </div>
+  </section>
+
+  <!-- VAGAS -->
+  <section class="painel" id="aba-vagas">
+    <div class="card">
+      <h2>Cadastrar vaga</h2>
+      <div class="linha">
+        <label>Número da vaga<input id="gNumero" placeholder="A1"></label>
+        <label>Tipo<select id="gTipo"><option value="CARRO">Carro</option><option value="MOTO">Moto</option></select></label>
+        <button id="btnSalvarVaga">Salvar vaga</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="linha" style="margin-bottom:12px;justify-content:space-between">
+        <h2 style="margin:0">Pátio</h2>
+        <label style="flex-direction:row;align-items:center;gap:6px;flex:0"><input type="checkbox" id="soLivres" style="width:auto">Mostrar só vagas livres</label>
+      </div>
+      <p class="ajuda">Para ocupar uma vaga, informe o id do veículo. O serviço de Vagas confere no serviço de Clientes e Veículos se ele existe e se o tipo combina com a vaga.</p>
+      <div class="baias" id="listaVagas"></div>
+    </div>
+  </section>
+
+  <!-- EQUIPE -->
+  <section class="painel" id="aba-equipe">
+    <div class="card">
+      <h2>Serviços da equipe</h2>
+      <p class="ajuda">Informe o endereço de cada serviço e teste a conexão. Se aparecer “sem resposta”, confira se o serviço está no ar e se o CORS está habilitado (Flask: flask-cors; FastAPI: CORSMiddleware).</p>
+      <table><thead><tr><th>Serviço</th><th>Endereço</th><th></th><th>Resultado</th></tr></thead>
+      <tbody id="listaEquipe"></tbody></table>
+    </div>
+  </section>
+</main>
+
+<script>
+// Endereços padrão (rodando no próprio computador). Na nuvem, troque aqui ou no painel da página.
+var URLS = {
+  clientes: "http://localhost:8081",
+  vagas: "http://localhost:8082"
+};
+var EQUIPE = ["Pagamentos", "Tarifação", "Reservas", "Movimentação"];
+
+function $(id) { return document.getElementById(id); }
+
+function esc(t) {
+  return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function guardar(chave, valor) { try { localStorage.setItem(chave, valor); } catch (e) {} }
+function ler(chave, padrao) { try { return localStorage.getItem(chave) || padrao; } catch (e) { return padrao; } }
+
+function mostrar(texto, tipo) {
+  $("msg").innerHTML = '<div class="' + tipo + '">' + esc(texto) + "</div>";
+}
+
+function base(nome) { return $("url-" + nome).value.trim().replace(/\/+$/, ""); }
+
+// Faz a chamada HTTP para um serviço e devolve { ok, status, dados }
+async function chamar(nome, caminho, metodo, corpo) {
+  var op = { method: metodo || "GET", headers: {} };
+  if (corpo) {
+    op.headers["Content-Type"] = "application/json";
+    op.body = JSON.stringify(corpo);
+  }
+  var resp;
+  try {
+    resp = await fetch(base(nome) + caminho, op);
+  } catch (e) {
+    throw new Error("Não consegui conectar ao serviço de " + nome + " (" + base(nome) + "). Ele está rodando e com CORS habilitado?");
+  }
+  var texto = await resp.text();
+  var dados = null;
+  if (texto) { try { dados = JSON.parse(texto); } catch (e) {} }
+  return { ok: resp.ok, status: resp.status, dados: dados };
+}
+
+// Envolve uma função para mostrar qualquer erro na tela
+function acao(fn) {
+  return async function (ev) {
+    try { await fn(ev); } catch (e) { mostrar(e.message, "erro"); }
+  };
+}
+
+/* ---------- Status ---------- */
+async function testarStatus() {
+  var testes = { clientes: "/clientes", vagas: "/vagas" };
+  for (var nome in testes) {
+    try {
+      var r = await chamar(nome, testes[nome]);
+      $("st-" + nome).className = "dot " + (r.ok ? "on" : "off");
+    } catch (e) {
+      $("st-" + nome).className = "dot off";
+    }
+  }
+}
+
+/* ---------- Clientes ---------- */
+var clientes = [];
+
+async function carregarClientes() {
+  var r = await chamar("clientes", "/clientes");
+  if (!r.ok) throw new Error("Erro ao listar clientes (código " + r.status + ").");
+  clientes = r.dados || [];
+  var linhas = clientes.map(function (c) {
+    return "<tr><td>" + c.id + "</td><td>" + esc(c.nome) + "</td><td>" + esc(c.cpf) + "</td><td>" + esc(c.telefone) +
+      "</td><td>" + esc(c.endereco) + '</td><td><button class="sec peq" data-editar="' + c.id + '">Editar</button></td></tr>';
+  });
+  $("listaClientes").innerHTML = linhas.join("") || '<tr><td colspan="6" class="vazio">Nenhum cliente cadastrado. Preencha o formulário acima.</td></tr>';
+  var opcoes = clientes.map(function (c) { return '<option value="' + c.id + '">' + c.id + " - " + esc(c.nome) + "</option>"; }).join("");
+  $("vCliente").innerHTML = opcoes;
+  $("vListaCliente").innerHTML = opcoes;
+}
+
+function limparCliente() {
+  $("cId").value = "";
+  $("cNome").value = ""; $("cCpf").value = ""; $("cTelefone").value = ""; $("cEndereco").value = "";
+  $("tituloCliente").textContent = "Cadastrar cliente";
+}
+
+function editarCliente(id) {
+  var c = clientes.find(function (x) { return String(x.id) === String(id); });
+  if (!c) return;
+  $("cId").value = c.id;
+  $("cNome").value = c.nome || ""; $("cCpf").value = c.cpf || "";
+  $("cTelefone").value = c.telefone || ""; $("cEndereco").value = c.endereco || "";
+  $("tituloCliente").textContent = "Editar cliente " + c.id;
+  window.scrollTo(0, 0);
+}
+
+async function salvarCliente() {
+  var corpo = {
+    nome: $("cNome").value.trim(), cpf: $("cCpf").value.trim(),
+    telefone: $("cTelefone").value.trim(), endereco: $("cEndereco").value.trim()
+  };
+  if (!corpo.nome) { mostrar("Informe o nome do cliente.", "erro"); return; }
+  var id = $("cId").value;
+  var r = id ? await chamar("clientes", "/clientes/" + id, "PUT", corpo)
+            : await chamar("clientes", "/clientes", "POST", corpo);
+  if (!r.ok) throw new Error("Não foi possível salvar o cliente (código " + r.status + ").");
+  mostrar(id ? "Cliente atualizado." : "Cliente cadastrado.", "ok");
+  limparCliente();
+  await carregarClientes();
+}
+
+/* ---------- Veículos ---------- */
+async function salvarVeiculo() {
+  var corpo = {
+    modelo: $("vModelo").value.trim(), marca: $("vMarca").value.trim(), cor: $("vCor").value.trim(),
+    placa: $("vPlaca").value.trim().toUpperCase(), tipo: $("vTipo").value, clienteId: Number($("vCliente").value)
+  };
+  if (!corpo.placa || !corpo.clienteId) {
+    mostrar("Informe a placa e escolha o dono. Se não houver clientes, cadastre um primeiro.", "erro");
+    return;
+  }
+  var r = await chamar("clientes", "/veiculos", "POST", corpo);
+  if (r.status === 400) throw new Error("Cliente inexistente ou tipo de veículo inválido.");
+  if (!r.ok) throw new Error("Não foi possível salvar o veículo (código " + r.status + ").");
+  mostrar("Veículo cadastrado com o id " + r.dados.id + ".", "ok");
+  $("vModelo").value = ""; $("vMarca").value = ""; $("vCor").value = ""; $("vPlaca").value = "";
+}
+
+async function buscarPlaca() {
+  var placa = $("vBusca").value.trim().toUpperCase();
+  if (!placa) { mostrar("Digite a placa para buscar.", "erro"); return; }
+  var r = await chamar("clientes", "/veiculos/placa/" + encodeURIComponent(placa));
+  if (r.status === 404) { $("resultadoPlaca").textContent = "Nenhum veículo encontrado com a placa " + placa + "."; return; }
+  if (!r.ok) throw new Error("Erro ao buscar a placa (código " + r.status + ").");
+  var v = r.dados;
+  $("resultadoPlaca").textContent = "Veículo " + v.id + ": " + v.marca + " " + v.modelo + ", " + v.cor + ", " + v.tipo + ". Dono: cliente " + v.clienteId + ".";
+}
+
+async function listarVeiculos() {
+  var id = $("vListaCliente").value;
+  if (!id) { mostrar("Cadastre um cliente para listar os veículos dele.", "erro"); return; }
+  var r = await chamar("clientes", "/clientes/" + id + "/veiculos");
+  if (!r.ok) throw new Error("Erro ao listar os veículos (código " + r.status + ").");
+  var linhas = (r.dados || []).map(function (v) {
+    return "<tr><td>" + v.id + "</td><td>" + esc(v.placa) + "</td><td>" + esc(v.marca) + " " + esc(v.modelo) + "</td><td>" + esc(v.cor) + "</td><td>" + esc(v.tipo) + "</td></tr>";
+  });
+  $("listaVeiculos").innerHTML = linhas.join("") || '<tr><td colspan="5" class="vazio">Esse cliente ainda não tem veículos.</td></tr>';
+}
+
+/* ---------- Vagas ---------- */
+async function carregarVagas() {
+  var r = await chamar("vagas", $("soLivres").checked ? "/vagas/disponiveis" : "/vagas");
+  if (!r.ok) throw new Error("Erro ao listar vagas (código " + r.status + ").");
+  var html = (r.dados || []).map(function (v) {
+    var livre = v.situacao === "LIVRE";
+    var acaoHtml = livre
+      ? '<input type="number" min="1" placeholder="Id do veículo" id="vv-' + v.id + '"><button class="peq" data-ocupar="' + v.id + '">Ocupar</button>'
+      : '<small>Veículo ' + v.veiculoId + '</small><button class="sec peq" data-liberar="' + v.id + '">Liberar</button>';
+    return '<div class="baia ' + (livre ? "livre" : "ocupada") + '"><b>' + esc(v.numero) + "</b><small>" + esc(v.tipo) +
+      '</small><span class="sit ' + (livre ? "livre" : "ocupada") + '">' + (livre ? "Livre" : "Ocupada") + '</span><div class="acao">' + acaoHtml + "</div></div>";
+  });
+  $("listaVagas").innerHTML = html.join("") || '<p class="vazio">Nenhuma vaga para mostrar. Cadastre uma vaga acima.</p>';
+}
+
+async function salvarVaga() {
+  var corpo = { numero: $("gNumero").value.trim(), tipo: $("gTipo").value };
+  if (!corpo.numero) { mostrar("Informe o número da vaga.", "erro"); return; }
+  var r = await chamar("vagas", "/vagas", "POST", corpo);
+  if (!r.ok) throw new Error("Não foi possível salvar a vaga (código " + r.status + ").");
+  mostrar("Vaga cadastrada.", "ok");
+  $("gNumero").value = "";
+  await carregarVagas();
+}
+
+async function ocuparVaga(id) {
+  var veiculoId = $("vv-" + id).value;
+  if (!veiculoId) { mostrar("Informe o id do veículo que vai ocupar a vaga.", "erro"); return; }
+  var r = await chamar("vagas", "/vagas/" + id + "/ocupar?veiculoId=" + encodeURIComponent(veiculoId), "PUT");
+  if (r.status === 409) throw new Error("Essa vaga já está ocupada.");
+  if (r.status === 400) throw new Error("O veículo não existe ou o tipo dele é diferente do tipo da vaga.");
+  if (r.status === 503) throw new Error("O serviço de Clientes e Veículos está fora do ar, então não foi possível validar o veículo.");
+  if (!r.ok) throw new Error("Não foi possível ocupar a vaga (código " + r.status + ").");
+  mostrar("Vaga ocupada.", "ok");
+  await carregarVagas();
+}
+
+async function liberarVaga(id) {
+  var r = await chamar("vagas", "/vagas/" + id + "/liberar", "PUT");
+  if (!r.ok) throw new Error("Não foi possível liberar a vaga (código " + r.status + ").");
+  mostrar("Vaga liberada.", "ok");
+  await carregarVagas();
+}
+
+/* ---------- Serviços da equipe ---------- */
+function montarEquipe() {
+  $("listaEquipe").innerHTML = EQUIPE.map(function (nome, i) {
+    return "<tr><td>" + esc(nome) + '</td><td><input id="eq-' + i + '" placeholder="http://localhost:PORTA" value="' + esc(ler("eq-" + i, "")) +
+      '"></td><td><button class="sec peq" data-testar="' + i + '">Testar</button></td><td id="eqr-' + i + '">-</td></tr>';
+  }).join("");
+}
+
+async function testarEquipe(i) {
+  var url = $("eq-" + i).value.trim().replace(/\/+$/, "");
+  var saida = $("eqr-" + i);
+  if (!url) { saida.textContent = "Informe o endereço."; return; }
+  guardar("eq-" + i, url);
+  try {
+    var resp = await fetch(url);
+    saida.textContent = "Respondeu (código " + resp.status + ")";
+  } catch (e) {
+    saida.textContent = "Sem resposta";
+  }
+}
+
+/* ---------- Ligação dos botões ---------- */
+$("url-clientes").value = ler("url-clientes", URLS.clientes);
+$("url-vagas").value = ler("url-vagas", URLS.vagas);
+["clientes", "vagas"].forEach(function (n) {
+  $("url-" + n).onchange = function () { guardar("url-" + n, $("url-" + n).value.trim()); };
+});
+
+document.querySelectorAll(".aba").forEach(function (b) {
+  b.onclick = acao(async function () {
+    document.querySelectorAll(".aba").forEach(function (x) { x.classList.remove("ativa"); });
+    document.querySelectorAll(".painel").forEach(function (p) { p.classList.remove("ativa"); });
+    b.classList.add("ativa");
+    $("aba-" + b.dataset.aba).classList.add("ativa");
+    $("msg").innerHTML = "";
+    if (b.dataset.aba === "vagas") await carregarVagas();
+    if (b.dataset.aba === "clientes" || b.dataset.aba === "veiculos") await carregarClientes();
+  });
+});
+
+$("btnTestar").onclick = acao(testarStatus);
+$("btnSalvarCliente").onclick = acao(salvarCliente);
+$("btnLimparCliente").onclick = limparCliente;
+$("btnSalvarVeiculo").onclick = acao(salvarVeiculo);
+$("btnBuscarPlaca").onclick = acao(buscarPlaca);
+$("btnListarVeiculos").onclick = acao(listarVeiculos);
+$("btnSalvarVaga").onclick = acao(salvarVaga);
+$("soLivres").onchange = acao(carregarVagas);
+
+$("listaClientes").onclick = function (ev) {
+  var b = ev.target.closest("[data-editar]");
+  if (b) editarCliente(b.dataset.editar);
+};
+$("listaVagas").onclick = acao(async function (ev) {
+  var o = ev.target.closest("[data-ocupar]");
+  var l = ev.target.closest("[data-liberar]");
+  if (o) await ocuparVaga(o.dataset.ocupar);
+  if (l) await liberarVaga(l.dataset.liberar);
+});
+$("listaEquipe").onclick = function (ev) {
+  var b = ev.target.closest("[data-testar]");
+  if (b) testarEquipe(b.dataset.testar);
+};
+
+montarEquipe();
+testarStatus();
+acao(carregarClientes)();
+</script>
+</body>
+</html>
