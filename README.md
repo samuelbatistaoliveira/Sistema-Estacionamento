@@ -1,138 +1,424 @@
 # Sistema de Estacionamento
 
-> Projeto acadêmico da disciplina de **Projeto de Arquitetura de Sistemas** — Ciência da Computação, UNIFOR
+> Projeto acadêmico da disciplina de **Projeto de Arquitetura de Sistemas** — Ciência da Computação, UNIFOR.
 
 ## Sobre o Projeto
 
-Este projeto trata da modelagem e implementação de um sistema de controle de estacionamento (vagas, reservas, movimentação de veículos, pagamentos e relatórios), com ênfase na aplicação consciente dos **princípios SOLID** e dos **padrões GRASP** durante o desenho da arquitetura orientada a objetos — da modelagem em UML até a tradução para código Java.
+O Sistema de Estacionamento tem como objetivo gerenciar clientes, veículos, vagas, reservas, movimentações e pagamentos de um estacionamento.
 
-O escopo não foi definido por um enunciado fechado: coube ao grupo escolher o domínio (estacionamento) e delimitar as funcionalidades, priorizando a qualidade das decisões arquiteturais em detrimento de simplesmente ter algo funcionando.
+Inicialmente desenvolvido utilizando uma arquitetura monolítica em Java, o projeto evoluiu para uma arquitetura de microsserviços, distribuindo as responsabilidades entre seis serviços independentes, desenvolvidos em três linguagens de programação.
 
-## Diagrama de Classes
+A comunicação entre os serviços ocorre por meio de APIs REST, e cada microsserviço possui seu próprio banco de dados, proporcionando maior independência, modularidade e facilidade de manutenção.
 
-![Diagrama UML do Sistema de Estacionamento](docs/DIAGRAMA-SISTEMA-ESTACIONAMENTO.png)
+## Arquitetura de Microsserviços
 
-## Princípios de Projeto Aplicados
+O sistema é composto por seis microsserviços integrados a uma interface web.
 
-### SOLID
+| Microsserviço | Responsabilidade | Tecnologia | Banco de Dados | Porta |
+|---|---|---|---|---|
+| Clientes e Veículos | Cadastro e consulta de clientes e veículos | Java / Spring Boot | MySQL | 8081 |
+| Vagas | Gerenciamento, ocupação e liberação de vagas | Java / Spring Boot | MySQL | 8082 |
+| Tarifação | Consulta e cálculo de tarifas | Python / FastAPI | MySQL | 8000 |
+| Pagamentos | Processamento simulado e registro de pagamentos | Python / FastAPI | MySQL | 8001 |
+| Reservas | Criação, confirmação e cancelamento de reservas | C# / ASP.NET Core | PostgreSQL | 8083 |
+| Movimentação | Controle de entrada e saída de veículos | C# / ASP.NET Core | PostgreSQL | 8084 |
 
-| Princípio | Onde é aplicado |
-| --------- | --------------- |
-| **SRP** | Cada classe de serviço cuida de uma única responsabilidade: `GestorReserva` trata só de reservas, `GestorMovimentacao` só de entrada/saída de veículos e `Calculo` só do cálculo de permanência e tarifa. |
-| **OCP** | A hierarquia `Veiculo` → `Carro`/`Moto`, junto com as interfaces `IMeioPagamento` e `ITabelaPreco`, permite incluir novos tipos de veículo, meio de pagamento ou regra de tarifa criando uma classe nova, sem tocar no que já existe. |
-| **LSP** | `PagamentoDinheiro`, `PagamentoCartao` e `PagamentoPix` cumprem o mesmo contrato de `IMeioPagamento` e podem ser trocadas entre si sem que o restante do sistema perceba diferença de comportamento. |
-| **ISP** | As interfaces foram mantidas pequenas e focadas (`ICalculoTarifa`, `ITabelaPreco`, `IMeioPagamento` e uma interface por repositório), evitando um contrato único e genérico que forçasse implementações a lidar com métodos que não usam. |
-| **DIP** | `GestorReserva` recebe `ITabelaPreco` e `IMeioPagamento`, `Calculo` recebe `ITabelaPreco` e `Pagamento` delega a `IMeioPagamento` — todos dependem das abstrações, e não das implementações concretas. As interfaces de repositório já estão definidas, mas ainda não são injetadas nos serviços (ver [Status de implementação](#status-de-implementação)). |
+### Diagrama de Arquitetura
 
-### GRASP
+![Diagrama de Arquitetura de Microsserviços](docs/DIAGRAMA-ARQUITETURA-MICROSSERVICOS.png)
 
-| Padrão | Onde é aplicado |
-| ------ | --------------- |
-| **Information Expert** | `RegistroMovimentacao.registrarEntrada()/registrarSaida()` — a própria classe que tem os dados de horário é responsável por atualizá-los. |
-| **Creator** | `GestorReserva` é responsável por instanciar `Reserva`; `GestorMovimentacao` é responsável por instanciar `RegistroMovimentacao`. |
-| **Controller** | `GestorReserva` e `GestorMovimentacao` concentram a coordenação entre as ações do sistema e as regras de negócio. |
-| **Low Coupling / High Cohesion** | Dependência via interface sempre que há variação (pagamento, tarifa, persistência); cada classe mantém foco em uma única responsabilidade. |
-| **Polymorphism** | A escolha de qual meio de pagamento ou tabela de preço usar é resolvida por tipo (polimorfismo de interface), sem cadeias de `if/else`. |
-| **Pure Fabrication** | `RegistroReservaRepositorioSQL`, `RegistroMovimentacaoRepositorioSQL`, `PagamentoRepositorioSQL` e `Calculo` não correspondem a nenhum conceito do domínio real — foram criadas para manter a arquitetura desacoplada. |
-| **Indirection** | `Pagamento` atua como intermediário entre o restante do sistema e as implementações concretas de `IMeioPagamento`. |
-| **Protected Variations** | As interfaces `IMeioPagamento` e `ITabelaPreco` blindam o restante do sistema contra mudanças em pagamento e tarifação; as interfaces de repositório fazem o mesmo para a futura persistência. |
+## Tecnologias Utilizadas
 
-## Tecnologias
+### Backend
 
-- **Java 17+**
-- **IntelliJ IDEA**
+- Java 21
+- Spring Boot
+- Spring Data JPA
+- Python 3.13
+- FastAPI
+- SQLAlchemy
+- Uvicorn
+- C#
+- .NET 10
+- ASP.NET Core
+- Entity Framework Core
 
-## Estrutura do Projeto
+### Frontend
 
-```
-src/br/com/estacionamento/
-├── Main.java        # demonstração do fluxo principal
-├── model/           # Veiculo, Carro, Moto, Cliente, Vaga, Reserva, StatusReserva, Pagamento, TipoPagamento, RegistroMovimentacao
-├── interfaces/      # IMeioPagamento, ITabelaPreco, ICalculoTarifa, IPagamentoRepositorio, IRegistroReservaRepositorio, IRegistroMovimentacaoRepositorio
-├── service/         # GestorReserva, GestorMovimentacao, Calculo, PagamentoDinheiro/Cartao/Pix, TabelaPrecoCarro/Moto, Camera, Cancela, SensorCancela, Impressora
-│   └── relatorio/   # RelatorioReserva, RelatorioMovimentacao, RelatorioFinanceiro
-└── repository/      # PagamentoRepositorioSQL, RegistroReservaRepositorioSQL, RegistroMovimentacaoRepositorioSQL
-```
+- HTML5
+- CSS3
+- JavaScript
+- Fetch API
+
+### Banco de Dados
+
+- MySQL
+- PostgreSQL
+
+### Ferramentas
+
+- Git e GitHub
+- Docker e Docker Compose
+- Visual Studio Code
+- IntelliJ IDEA
+- MySQL Workbench
+- Swagger
 
 ## Funcionalidades
 
-| Funcionalidade | Status |
-| -------------- | ------ |
-| Modelagem de clientes | Entidade `Cliente` pronta; sem serviço de cadastro |
-| Reserva de vagas | `GestorReserva` cria e cancela reservas; falta associar vaga, calcular valor e cobrar |
-| Registro de entrada e saída de veículos | `GestorMovimentacao` registra entrada e saída (em memória, sem persistência) |
-| Cálculo de tarifa conforme tipo de veículo e tempo de permanência | `Calculo` e `TabelaPrecoCarro`/`TabelaPrecoMoto` implementados (tarifa por minuto) |
-| Pagamento via dinheiro, cartão ou pix | Estrutura pronta; `processar()` ainda é simulado (retorna `true`) |
-| Simulação dos componentes físicos (sensor, câmera, cancela, impressora) | Classes criadas; lógica pendente (`TODO`) |
-| Emissão de relatórios administrativos (financeiro, movimentação e reservas) | Classes criadas; consulta aos repositórios pendente (`TODO`) |
+- Cadastro e atualização de clientes.
+- Cadastro e consulta de veículos.
+- Cadastro e gerenciamento de vagas.
+- Consulta de vagas disponíveis.
+- Cálculo de tarifas conforme o tipo de veículo e o tempo de permanência.
+- Registro de pagamentos via PIX, cartão e dinheiro.
+- Criação, confirmação e cancelamento de reservas.
+- Registro de entrada e saída de veículos.
+- Ocupação e liberação automática de vagas.
+- Identificação de reservas vinculadas aos veículos.
+- Cobrança de tempo excedente ao período reservado.
+- Consulta de pagamentos e histórico de movimentações.
+- Interface web integrada aos seis microsserviços.
 
-## Status de implementação
+## Estrutura do Projeto
 
-Projeto em fase de **modelagem e arquitetura**:
+```text
+Sistema-Estacionamento/
+├── docs/
+├── frontend/
+│   └── index.html
+├── microsservicos/
+│   ├── clientes-veiculos-service/
+│   ├── vagas-service/
+│   ├── tarifacao-service/
+│   ├── pagamentos-service/
+│   ├── reservas-service/
+│   ├── movimentacao-service/
+│   ├── banco-reservas/
+│   └── banco-movimentacao/
+├── .gitignore
+└── README.md
+```
 
-- Os repositórios `*RepositorioSQL` são stubs: não há conexão com banco de dados e nenhum serviço os utiliza ainda.
-- Câmera, cancela, sensor, impressora e relatórios têm a estrutura criada, mas a lógica está pendente (`TODO`).
-- A classe `Main` executa uma demonstração com o que já está implementado: entrada e saída de um carro e de uma moto, cálculo de tarifa, pagamento e criação/cancelamento de reserva.
+## Bancos de Dados
+
+Cada microsserviço possui seu próprio banco de dados, seguindo o padrão Database per Service.
+
+| Microsserviço | Banco de Dados | SGBD |
+|---|---|---|
+| Clientes e Veículos | clientes_db | MySQL |
+| Vagas | vagas_db | MySQL |
+| Tarifação | estacionamento_tarifacao | MySQL |
+| Pagamentos | estacionamento_pagamentos | MySQL |
+| Reservas | reservas_db | PostgreSQL |
+| Movimentação | movimentacao_db | PostgreSQL |
+
+A comunicação entre os microsserviços ocorre por meio de requisições HTTP, sem acesso direto às tabelas pertencentes aos demais serviços.
+
+## Endpoints das APIs
+
+### Clientes e Veículos
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| GET | /clientes | Lista os clientes |
+| GET | /clientes/{id} | Consulta um cliente |
+| POST | /clientes | Cadastra um cliente |
+| PUT | /clientes/{id} | Atualiza um cliente |
+| GET | /clientes/{id}/veiculos | Lista os veículos de um cliente |
+| POST | /veiculos | Cadastra um veículo |
+| GET | /veiculos/{id} | Consulta um veículo |
+| GET | /veiculos/placa/{placa} | Consulta um veículo pela placa |
+
+### Vagas
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| GET | /vagas | Lista as vagas |
+| GET | /vagas/{id} | Consulta uma vaga |
+| GET | /vagas/disponiveis | Lista as vagas disponíveis |
+| POST | /vagas | Cadastra uma vaga |
+| PUT | /vagas/{id}/ocupar | Ocupa uma vaga |
+| PUT | /vagas/{id}/liberar | Libera uma vaga |
+
+### Tarifação
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| GET | / | Verifica o funcionamento do serviço |
+| GET | /tarifas | Consulta as tarifas cadastradas |
+| POST | /tarifas/calcular | Calcula o valor da permanência |
+
+### Pagamentos
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| GET | / | Verifica o funcionamento do serviço |
+| GET | /pagamentos | Lista os pagamentos |
+| GET | /pagamentos/{id} | Consulta um pagamento |
+| POST | /pagamentos | Processa e registra um pagamento simulado |
+
+### Reservas
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| GET | /reservas | Lista as reservas |
+| GET | /reservas/{id} | Consulta uma reserva |
+| GET | /reservas/vigentes | Lista as reservas vigentes |
+| POST | /reservas | Cria uma reserva |
+| PUT | /reservas/{id}/confirmar | Confirma uma reserva mediante pagamento |
+| PUT | /reservas/{id}/cancelar | Cancela uma reserva |
+| PUT | /reservas/{id}/concluir | Conclui uma reserva |
+
+### Movimentação
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| GET | /movimentacoes | Lista as movimentações |
+| GET | /movimentacoes/{id} | Consulta uma movimentação |
+| POST | /movimentacoes/entrada | Registra a entrada de um veículo |
+| POST | /movimentacoes/saida | Registra a saída de um veículo |
+
+## Comunicação entre Microsserviços
+
+Os microsserviços comunicam-se por meio de APIs REST utilizando HTTP e JSON.
+
+O fluxo de estacionamento envolve:
+
+1. Consulta do veículo cadastrado.
+2. Verificação de reservas vinculadas ao veículo.
+3. Identificação e ocupação de uma vaga disponível.
+4. Registro da entrada do veículo.
+5. Registro da saída e cálculo do tempo de permanência.
+6. Cálculo da tarifa, quando aplicável.
+7. Processamento simulado do pagamento.
+8. Finalização da movimentação e liberação da vaga.
+
+O fluxo de reservas também utiliza os serviços de Clientes e Veículos, Vagas, Tarifação e Pagamentos para validar os dados, calcular o valor e confirmar a reserva.
+
+## Princípios Arquiteturais
+
+- **Separação de responsabilidades:** cada microsserviço é responsável por um domínio específico.
+- **Baixo acoplamento:** comunicação entre serviços por meio de contratos HTTP.
+- **Alta coesão:** funcionalidades relacionadas são agrupadas no mesmo serviço.
+- **Database per Service:** cada microsserviço possui seu próprio banco de dados.
+- **Heterogeneidade tecnológica:** utilização de diferentes linguagens e tecnologias em uma mesma arquitetura.
+- **Modularidade:** organização dos serviços em componentes independentes.
 
 ## Como Executar
 
-**Pré-requisito:** JDK 17 ou superior instalado.
+### Pré-requisitos
 
-### Pela IntelliJ IDEA (recomendado)
+- Git
+- Java JDK 21
+- Python 3.13
+- .NET SDK 10
+- MySQL
+- Docker
+- Docker Compose
 
-1. Abra a pasta do projeto (`File → Open`).
-2. Confirme que a pasta `src` aparece em azul na árvore de arquivos (indica que está marcada como *Sources Root*).
-3. Abra `src/br/com/estacionamento/Main.java` e clique com o botão direito sobre ela.
-4. Selecione **Run 'Main.main()'**.
-5. A saída aparece no painel *Run*, na parte inferior da IDE.
+### 1. Clonar o repositório
 
-### Pelo terminal
-
-```
-# a partir da pasta src, compila todos os .java para a pasta out/ (na raiz do projeto)
-javac -encoding UTF-8 -d ../out $(find br -name "*.java")
-
-# executa a classe Main
-java -cp ../out br.com.estacionamento.Main
+```bash
+git clone https://github.com/samuelbatistaoliveira/Sistema-Estacionamento.git
+cd Sistema-Estacionamento
 ```
 
-No Windows (PowerShell), a compilação fica:
+### 2. Configurar os bancos MySQL
 
-```
-javac -encoding UTF-8 -d ../out (Get-ChildItem -Recurse -Filter *.java br).FullName
-```
+Crie os seguintes bancos de dados:
 
-Se os acentos aparecerem trocados no terminal do Windows, rode `chcp 65001` antes de executar.
-
-### Saída esperada
-
-```
-=== SISTEMA DE ESTACIONAMENTO ===
-
---- Carro: Chevrolet Onix ---
-Entrada e saída registradas
-Permanência:        90 min
-Valor a pagar:      R$ 18,00
-Pagamento (PIX): aprovado
-
---- Moto: Honda CG 160 ---
-Entrada e saída registradas
-Permanência:        45 min
-Valor a pagar:      R$ 5,40
-Pagamento (CARTAO): aprovado
-
---- Reserva ---
-Reserva criada para Cliente de Demonstração (duração: 3 horas)
-Status: PENDENTE
-Status após cancelamento: CANCELADA
+```sql
+CREATE DATABASE IF NOT EXISTS clientes_db;
+CREATE DATABASE IF NOT EXISTS vagas_db;
+CREATE DATABASE IF NOT EXISTS estacionamento_tarifacao;
+CREATE DATABASE IF NOT EXISTS estacionamento_pagamentos;
 ```
 
-A saída é sempre a mesma: a permanência é simulada (90 e 45 minutos) e não depende do relógio.
+Configure usuários e permissões independentes para cada banco.
+
+Execute os arquivos `schema.sql` dos microsserviços de Tarifação e Pagamentos para criar suas tabelas.
+
+As credenciais devem ser configuradas localmente, sem serem enviadas ao repositório.
+
+### 3. Configurar os bancos PostgreSQL
+
+Na raiz do projeto, execute:
+
+```bash
+docker compose -f microsservicos/banco-reservas/docker-compose.yml up -d
+docker compose -f microsservicos/banco-movimentacao/docker-compose.yml up -d
+```
+
+### 4. Executar o microsserviço de Tarifação
+
+```bash
+cd microsservicos/tarifacao-service
+pip install -r requirements.txt
+```
+
+Crie o arquivo `.env` com base no `.env.example` e configure as credenciais do banco.
+
+```bash
+python -m uvicorn main:app --port 8000
+```
+
+Documentação da API:
+
+http://localhost:8000/docs
+
+### 5. Executar o microsserviço de Pagamentos
+
+Em outro terminal, a partir da raiz:
+
+```bash
+cd microsservicos/pagamentos-service
+pip install -r requirements.txt
+```
+
+Crie o arquivo `.env` com base no `.env.example` e configure as credenciais do banco.
+
+```bash
+python -m uvicorn main:app --port 8001
+```
+
+Documentação da API:
+
+http://localhost:8001/docs
+
+### 6. Executar o microsserviço de Clientes e Veículos
+
+Em outro terminal, a partir da raiz:
+
+```bash
+cd microsservicos/clientes-veiculos-service
+```
+
+Configure as variáveis de ambiente `DB_URL`, `DB_USER` e `DB_PASSWORD`.
+
+No Windows:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+No Linux:
+
+```bash
+./mvnw spring-boot:run
+```
+
+Endereço: http://localhost:8081
+
+### 7. Executar o microsserviço de Vagas
+
+Em outro terminal, a partir da raiz:
+
+```bash
+cd microsservicos/vagas-service
+```
+
+Configure as variáveis de ambiente `DB_URL`, `DB_USER`, `DB_PASSWORD` e `CLIENTES_URL`.
+
+No Windows:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+No Linux:
+
+```bash
+./mvnw spring-boot:run
+```
+
+Endereço: http://localhost:8082
+
+### 8. Executar o microsserviço de Reservas
+
+Em outro terminal, a partir da raiz:
+
+```bash
+dotnet run --project microsservicos/reservas-service/src/ReservasService/ReservasService.csproj
+```
+
+Endereço: http://localhost:8083
+
+### 9. Executar o microsserviço de Movimentação
+
+Em outro terminal, a partir da raiz:
+
+```bash
+dotnet run --project microsservicos/movimentacao-service/src/MovimentacaoService/MovimentacaoService.csproj
+```
+
+Endereço: http://localhost:8084
+
+### 10. Executar o Frontend
+
+Na raiz do projeto, execute:
+
+```bash
+python -m http.server 5500 --bind localhost --directory frontend
+```
+
+Acesse:
+
+http://localhost:5500
+
+Para o funcionamento completo do sistema, os seis microsserviços e seus respectivos bancos de dados devem estar em execução.
+
+## Testes e Validação
+
+Foram realizados testes locais envolvendo:
+
+- Comunicação entre os seis microsserviços.
+- Persistência nos bancos de dados.
+- Cadastro de clientes, veículos e vagas.
+- Cálculo de tarifas.
+- Registro de pagamentos.
+- Criação e confirmação de reservas.
+- Prevenção de reservas conflitantes.
+- Cancelamento de reservas.
+- Entrada e saída de veículos.
+- Ocupação e liberação automática de vagas.
+- Cobrança de tempo excedente.
+- Prevenção de cobranças duplicadas por referência.
+- Integração com o frontend.
+
+## Status do Projeto
+
+- [x] Desenvolvimento dos seis microsserviços.
+- [x] Configuração dos seis bancos de dados independentes.
+- [x] Comunicação entre os microsserviços.
+- [x] Integração com o frontend.
+- [x] Testes locais de integração.
+- [x] Atualização do diagrama de arquitetura.
+- [ ] Deploy na nuvem.
+- [ ] Validação do sistema em ambiente de nuvem.
+
+## Limitações
+
+O processamento de pagamentos é simulado, sem integração com instituições financeiras.
+
+O cancelamento de reservas confirmadas não realiza estorno automático.
+
+O projeto possui finalidade acadêmica e não está preparado para utilização em produção sem a implementação de mecanismos adicionais de segurança.
 
 ## Autores
 
-- **Samuel Batista Oliveira**
-- **Pedro Lucas de Oliveira Duarte**
-- **José Valter Alves de Lima Junior**
+| Integrante | Linguagem | Microsserviços |
+|---|---|---|
+| Samuel Batista Oliveira | Python | Tarifação e Pagamentos |
+| Pedro Lucas de Oliveira Duarte | Java | Clientes e Veículos e Vagas |
+| José Valter Alves de Lima Junior | C# | Reservas e Movimentação |
 
-Disciplina: Projeto de Arquitetura de Sistemas — Prof. Ronaldo Pinheiro
+---
+
+**Universidade de Fortaleza — UNIFOR**
+
+**Curso:** Ciência da Computação
+
+**Disciplina:** Projeto de Arquitetura de Sistemas
+
+**Professor:** Ronaldo Pinheiro
