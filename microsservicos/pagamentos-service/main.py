@@ -5,9 +5,20 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from database import engine
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="Microsserviço de Pagamentos")
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5500",
+        "http://127.0.0.1:5500"
+    ],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 class CriarPagamento(BaseModel):
     origem: str
