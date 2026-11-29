@@ -54,10 +54,14 @@ th{color:var(--suave);font-weight:600}
 <body>
 <header>
   <h1>Sistema de Estacionamento</h1>
-  <p>Frontend dos microsserviços: Clientes e Veículos, Vagas e demais serviços da equipe</p>
+  <p>Frontend dos microsserviços: Clientes e Veículos, Vagas, Tarifação, Pagamentos, Reservas e Movimentação</p>
   <div class="status">
     <span><span class="dot" id="st-clientes"></span>Clientes e Veículos</span>
     <span><span class="dot" id="st-vagas"></span>Vagas</span>
+    <span><span class="dot" id="st-tarifacao"></span>Tarifação</span>
+    <span><span class="dot" id="st-pagamentos"></span>Pagamentos</span>
+    <span><span class="dot" id="st-reservas"></span>Reservas</span>
+    <span><span class="dot" id="st-movimentacao"></span>Movimentação</span>
     <button class="sec peq" id="btnTestar">Testar conexão</button>
   </div>
 </header>
@@ -68,15 +72,23 @@ th{color:var(--suave);font-weight:600}
     <div class="grid" style="margin-top:10px">
       <label>Clientes e Veículos<input id="url-clientes"></label>
       <label>Vagas<input id="url-vagas"></label>
+      <label>Tarifação<input id="url-tarifacao"></label>
+      <label>Pagamentos<input id="url-pagamentos"></label>
+      <label>Reservas<input id="url-reservas"></label>
+      <label>Movimentação<input id="url-movimentacao"></label>
+
     </div>
-    <p class="ajuda">Local: portas 8081 e 8082. Na nuvem, troque pelos endereços públicos e clique em Testar conexão.</p>
+    <p class="ajuda">Local: portas 8000, 8001 e 8081 a 8084. Na nuvem, troque pelos endereços públicos e clique em Testar conexão.</p>
   </details>
 
   <nav>
     <button class="aba ativa" data-aba="clientes">Clientes</button>
     <button class="aba" data-aba="veiculos">Veículos</button>
     <button class="aba" data-aba="vagas">Vagas</button>
-    <button class="aba" data-aba="equipe">Serviços da equipe</button>
+    <button class="aba" data-aba="tarifacao">Tarifação</button>
+    <button class="aba" data-aba="pagamentos">Pagamentos</button>
+    <button class="aba" data-aba="reservas">Reservas</button>
+    <button class="aba" data-aba="movimentacao">Movimentação</button>
   </nav>
 
   <div id="msg" role="status" aria-live="polite"></div>
@@ -143,29 +155,28 @@ th{color:var(--suave);font-weight:600}
         <h2 style="margin:0">Pátio</h2>
         <label style="flex-direction:row;align-items:center;gap:6px;flex:0"><input type="checkbox" id="soLivres" style="width:auto">Mostrar só vagas livres</label>
       </div>
-      <p class="ajuda">Para ocupar uma vaga, informe o id do veículo. O serviço de Vagas confere no serviço de Clientes e Veículos se ele existe e se o tipo combina com a vaga.</p>
+      <p class="ajuda">A ocupação e a liberação são realizadas pela aba Movimentação.</p>
       <div class="baias" id="listaVagas"></div>
     </div>
   </section>
 
-  <!-- EQUIPE -->
-  <section class="painel" id="aba-equipe">
-    <div class="card">
-      <h2>Serviços da equipe</h2>
-      <p class="ajuda">Informe o endereço de cada serviço e teste a conexão. Se aparecer “sem resposta”, confira se o serviço está no ar e se o CORS está habilitado (Flask: flask-cors; FastAPI: CORSMiddleware).</p>
-      <table><thead><tr><th>Serviço</th><th>Endereço</th><th></th><th>Resultado</th></tr></thead>
-      <tbody id="listaEquipe"></tbody></table>
-    </div>
-  </section>
+<section class="painel" id="aba-tarifacao"><div class="card"><h2>Tarifas por hora</h2><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Valor por hora</th></tr></thead><tbody id="listaTarifas"></tbody></table></div></div><div class="card"><h2>Simular tarifa</h2><div class="grid"><label>Tipo<select id="tTipo"><option value="carro">Carro</option><option value="moto">Moto</option></select></label><label>Minutos<input id="tMin" type="number"></label></div><button id="btnCalcular">Calcular tarifa</button><p id="resultadoTarifa"></p></div></section>
+<section class="painel" id="aba-pagamentos"><div class="card"><h2>Consultar pagamento</h2><div class="grid"><label>ID do pagamento<input id="pId" type="number"></label></div><button id="btnConsultarPagamento">Consultar</button><button id="btnListarPagamentos">Listar todos</button><p class="ajuda">Pagamentos simulados são gerados pelas reservas e movimentações.</p><div style="overflow-x:auto"><table><thead><tr><th>ID</th><th>Origem</th><th>Referência</th><th>Valor</th><th>Método</th><th>Status</th><th>Data</th></tr></thead><tbody id="listaPagamentos"></tbody></table></div></div></section>
+<section class="painel" id="aba-reservas"><div class="card"><h2>Criar reserva</h2><div class="grid"><label>ID do cliente<input id="rCliente" type="number"></label><label>ID do veículo<input id="rVeiculo" type="number"></label><label>ID da vaga<input id="rVaga" type="number"></label><label>Início<input id="rInicio" type="datetime-local"></label><label>Fim<input id="rFim" type="datetime-local"></label></div><button id="btnCriarReserva">Criar reserva</button></div><div class="card"><h2>Confirmar ou cancelar reserva</h2><div class="grid"><label>ID da reserva<input id="rId" type="number"></label><label>Método<select id="rMetodo"><option value="PIX">Pix</option><option value="CARTAO">Cartão</option><option value="DINHEIRO">Dinheiro</option></select></label></div><button id="btnConfirmarReserva">Confirmar</button><button id="btnCancelarReserva">Cancelar</button><p class="ajuda">Cancelamento não realiza estorno automático.</p></div><div class="card"><h2>Reservas</h2><button id="btnListarReservas">Atualizar</button><div style="overflow-x:auto"><table><thead><tr><th>ID</th><th>Cliente</th><th>Veículo</th><th>Vaga</th><th>Início</th><th>Fim</th><th>Valor</th><th>Status</th><th>Pagamento</th></tr></thead><tbody id="listaReservas"></tbody></table></div></div></section>
+<section class="painel" id="aba-movimentacao"><div class="card"><h2>Registrar entrada ou saída</h2><div class="grid"><label>Placa<input id="mPlaca" type="text"></label><label>Método de pagamento<select id="mMetodo"><option value="PIX">Pix</option><option value="CARTAO">Cartão</option><option value="DINHEIRO">Dinheiro</option></select></label></div><button id="btnEntrada">Registrar entrada</button><button id="btnSaida">Registrar saída</button></div><div class="card"><h2>Histórico de movimentações</h2><button id="btnListarMovimentacoes">Atualizar</button><div style="overflow-x:auto"><table><thead><tr><th>ID</th><th>Placa</th><th>Vaga</th><th>Reserva</th><th>Entrada</th><th>Saída</th><th>Minutos</th><th>Valor</th><th>Status</th><th>Pagamento</th></tr></thead><tbody id="listaMovimentacoes"></tbody></table></div></div></section>
 </main>
 
 <script>
 // Endereços padrão (rodando no próprio computador). Na nuvem, troque aqui ou no painel da página.
 var URLS = {
   clientes: "http://localhost:8081",
-  vagas: "http://localhost:8082"
+  vagas: "http://localhost:8082",
+  tarifacao: "http://localhost:8000",
+  pagamentos: "http://localhost:8001",
+  reservas: "http://localhost:8083",
+  movimentacao: "http://localhost:8084"
 };
-var EQUIPE = ["Pagamentos", "Tarifação", "Reservas", "Movimentação"];
+
 
 function $(id) { return document.getElementById(id); }
 
@@ -212,7 +223,7 @@ function acao(fn) {
 
 /* ---------- Status ---------- */
 async function testarStatus() {
-  var testes = { clientes: "/clientes", vagas: "/vagas" };
+  var testes = { clientes: "/clientes", vagas: "/vagas", tarifacao: "/tarifas", pagamentos: "/pagamentos", reservas: "/reservas", movimentacao: "/movimentacoes" };
   for (var nome in testes) {
     try {
       var r = await chamar(nome, testes[nome]);
@@ -315,9 +326,7 @@ async function carregarVagas() {
   if (!r.ok) throw new Error("Erro ao listar vagas (código " + r.status + ").");
   var html = (r.dados || []).map(function (v) {
     var livre = v.situacao === "LIVRE";
-    var acaoHtml = livre
-      ? '<input type="number" min="1" placeholder="Id do veículo" id="vv-' + v.id + '"><button class="peq" data-ocupar="' + v.id + '">Ocupar</button>'
-      : '<small>Veículo ' + v.veiculoId + '</small><button class="sec peq" data-liberar="' + v.id + '">Liberar</button>';
+    var acaoHtml = livre ? '<small>Disponível</small>' : '<small>Veículo ' + esc(v.veiculoId) + '</small>';
     return '<div class="baia ' + (livre ? "livre" : "ocupada") + '"><b>' + esc(v.numero) + "</b><small>" + esc(v.tipo) +
       '</small><span class="sit ' + (livre ? "livre" : "ocupada") + '">' + (livre ? "Livre" : "Ocupada") + '</span><div class="acao">' + acaoHtml + "</div></div>";
   });
@@ -334,50 +343,32 @@ async function salvarVaga() {
   await carregarVagas();
 }
 
-async function ocuparVaga(id) {
-  var veiculoId = $("vv-" + id).value;
-  if (!veiculoId) { mostrar("Informe o id do veículo que vai ocupar a vaga.", "erro"); return; }
-  var r = await chamar("vagas", "/vagas/" + id + "/ocupar?veiculoId=" + encodeURIComponent(veiculoId), "PUT");
-  if (r.status === 409) throw new Error("Essa vaga já está ocupada.");
-  if (r.status === 400) throw new Error("O veículo não existe ou o tipo dele é diferente do tipo da vaga.");
-  if (r.status === 503) throw new Error("O serviço de Clientes e Veículos está fora do ar, então não foi possível validar o veículo.");
-  if (!r.ok) throw new Error("Não foi possível ocupar a vaga (código " + r.status + ").");
-  mostrar("Vaga ocupada.", "ok");
-  await carregarVagas();
+/* ---------- Serviços integrados ---------- */
+function moeda(v) { return Number(v).toLocaleString("pt-BR", {style:"currency",currency:"BRL"}); }
+function dataLocal(v) { return v ? new Date(v).toLocaleString("pt-BR") : "—"; }
+function inteiro(id) { var n=Number($(id).value); if (!Number.isSafeInteger(n)||n<1) throw new Error("Informe um número inteiro positivo em " + $(id).parentElement.textContent.trim()); return n; }
+async function api(nome, caminho, metodo, corpo) {
+  var r=await chamar(nome,caminho,metodo,corpo);
+  if (!r.ok) { var d=r.dados||{}; throw new Error(typeof d.erro==="string"?d.erro:typeof d.detail==="string"?d.detail:"Erro HTTP "+r.status+" em "+nome); }
+  return r.dados;
 }
-
-async function liberarVaga(id) {
-  var r = await chamar("vagas", "/vagas/" + id + "/liberar", "PUT");
-  if (!r.ok) throw new Error("Não foi possível liberar a vaga (código " + r.status + ").");
-  mostrar("Vaga liberada.", "ok");
-  await carregarVagas();
+function linhas(id, dados, colunas) {
+  $(id).innerHTML=dados.map(function(row){return "<tr>"+row.map(function(v){return "<td>"+esc(v==null?"—":v)+"</td>";}).join("")+"</tr>";}).join("")||'<tr><td colspan="'+colunas+'" class="vazio">Nenhum registro.</td></tr>';
 }
-
-/* ---------- Serviços da equipe ---------- */
-function montarEquipe() {
-  $("listaEquipe").innerHTML = EQUIPE.map(function (nome, i) {
-    return "<tr><td>" + esc(nome) + '</td><td><input id="eq-' + i + '" placeholder="http://localhost:PORTA" value="' + esc(ler("eq-" + i, "")) +
-      '"></td><td><button class="sec peq" data-testar="' + i + '">Testar</button></td><td id="eqr-' + i + '">-</td></tr>';
-  }).join("");
-}
-
-async function testarEquipe(i) {
-  var url = $("eq-" + i).value.trim().replace(/\/+$/, "");
-  var saida = $("eqr-" + i);
-  if (!url) { saida.textContent = "Informe o endereço."; return; }
-  guardar("eq-" + i, url);
-  try {
-    var resp = await fetch(url);
-    saida.textContent = "Respondeu (código " + resp.status + ")";
-  } catch (e) {
-    saida.textContent = "Sem resposta";
-  }
-}
-
+async function carregarTarifas(){var d=await api("tarifacao","/tarifas"); linhas("listaTarifas",Object.entries(d).map(([k,v])=>[k,moeda(v)]),2);}
+async function calcularTarifa(){ $("resultadoTarifa").textContent=""; var d=await api("tarifacao","/tarifas/calcular","POST",{tipo_veiculo:$("tTipo").value,minutos:inteiro("tMin")}); $("resultadoTarifa").textContent=d.horas_cobradas+" hora(s) cobradas — "+moeda(d.valor_total); }
+function exibirPagamentos(d){linhas("listaPagamentos",d.map(p=>[p.id,p.origem,p.referencia_id,moeda(p.valor),p.metodo,p.status,dataLocal(p.data_pagamento)]),7);}
+async function carregarPagamentos(){exibirPagamentos(await api("pagamentos","/pagamentos"));}
+async function consultarPagamento(){exibirPagamentos([await api("pagamentos","/pagamentos/"+inteiro("pId"))]);}
+async function carregarReservas(){var d=await api("reservas","/reservas");linhas("listaReservas",d.map(r=>[r.id,r.clienteId,r.veiculoId,r.vagaId,dataLocal(r.dataInicio),dataLocal(r.dataFim),moeda(r.valor),r.status,r.pagamentoId]),9);}
+async function criarReserva(){var i=new Date($("rInicio").value), f=new Date($("rFim").value);if(!Number.isFinite(+i)||!Number.isFinite(+f)||f<=i)throw new Error("Informe um período válido.");var r=await api("reservas","/reservas","POST",{clienteId:inteiro("rCliente"),veiculoId:inteiro("rVeiculo"),vagaId:inteiro("rVaga"),dataInicio:i.toISOString(),dataFim:f.toISOString()});$("rId").value=r.id;mostrar("Reserva "+r.id+" criada.","ok");await carregarReservas();}
+async function confirmarReserva(){await api("reservas","/reservas/"+inteiro("rId")+"/confirmar","PUT",{metodoPagamento:$("rMetodo").value});mostrar("Reserva confirmada.","ok");await carregarReservas();}
+async function cancelarReserva(){if(!window.confirm("Cancelar esta reserva?"))return;await api("reservas","/reservas/"+inteiro("rId")+"/cancelar","PUT");mostrar("Reserva cancelada.","ok");await carregarReservas();}
+async function carregarMovimentacoes(){var d=await api("movimentacao","/movimentacoes");linhas("listaMovimentacoes",d.map(m=>[m.id,m.placa,m.vagaId,m.reservaId,dataLocal(m.dataHoraEntrada),dataLocal(m.dataHoraSaida),m.minutosCobrados,m.valor==null?"—":moeda(m.valor),m.status,m.pagamentoId]),10);}
+async function movimentar(saida){var placa=$("mPlaca").value.trim().toUpperCase();if(!placa)throw new Error("Informe a placa.");var corpo={placa:placa};if(saida)corpo.metodoPagamento=$("mMetodo").value;var m=await api("movimentacao","/movimentacoes/"+(saida?"saida":"entrada"),"POST",corpo);mostrar(saida?"Saída registrada. Valor: "+moeda(m.valor):"Entrada registrada. Vaga ID "+m.vagaId,"ok");await carregarMovimentacoes();}
 /* ---------- Ligação dos botões ---------- */
-$("url-clientes").value = ler("url-clientes", URLS.clientes);
-$("url-vagas").value = ler("url-vagas", URLS.vagas);
-["clientes", "vagas"].forEach(function (n) {
+Object.keys(URLS).forEach(function(n) {
+  $("url-"+n).value=ler("url-"+n,URLS[n]);
   $("url-" + n).onchange = function () { guardar("url-" + n, $("url-" + n).value.trim()); };
 });
 
@@ -389,6 +380,10 @@ document.querySelectorAll(".aba").forEach(function (b) {
     $("aba-" + b.dataset.aba).classList.add("ativa");
     $("msg").innerHTML = "";
     if (b.dataset.aba === "vagas") await carregarVagas();
+    if (b.dataset.aba === "tarifacao") await carregarTarifas();
+    if (b.dataset.aba === "pagamentos") await carregarPagamentos();
+    if (b.dataset.aba === "reservas") await carregarReservas();
+    if (b.dataset.aba === "movimentacao") await carregarMovimentacoes();
     if (b.dataset.aba === "clientes" || b.dataset.aba === "veiculos") await carregarClientes();
   });
 });
@@ -406,18 +401,8 @@ $("listaClientes").onclick = function (ev) {
   var b = ev.target.closest("[data-editar]");
   if (b) editarCliente(b.dataset.editar);
 };
-$("listaVagas").onclick = acao(async function (ev) {
-  var o = ev.target.closest("[data-ocupar]");
-  var l = ev.target.closest("[data-liberar]");
-  if (o) await ocuparVaga(o.dataset.ocupar);
-  if (l) await liberarVaga(l.dataset.liberar);
-});
-$("listaEquipe").onclick = function (ev) {
-  var b = ev.target.closest("[data-testar]");
-  if (b) testarEquipe(b.dataset.testar);
-};
-
-montarEquipe();
+var botoes={btnCalcular:calcularTarifa,btnConsultarPagamento:consultarPagamento,btnListarPagamentos:carregarPagamentos,btnCriarReserva:criarReserva,btnConfirmarReserva:confirmarReserva,btnCancelarReserva:cancelarReserva,btnListarReservas:carregarReservas,btnEntrada:()=>movimentar(false),btnSaida:()=>movimentar(true),btnListarMovimentacoes:carregarMovimentacoes};
+Object.keys(botoes).forEach(function(id){$(id).onclick=acao(async function(){var b=$(id);b.disabled=true;try{await botoes[id]();}finally{b.disabled=false;}});});
 testarStatus();
 acao(carregarClientes)();
 </script>
