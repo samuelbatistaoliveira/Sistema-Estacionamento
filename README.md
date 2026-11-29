@@ -49,6 +49,7 @@ O sistema é composto por seis microsserviços integrados a uma interface web.
 - CSS3
 - JavaScript
 - Fetch API
+- Nginx (servidor web e proxy reverso no Docker)
 
 ### Banco de Dados
 
@@ -86,7 +87,10 @@ O sistema é composto por seis microsserviços integrados a uma interface web.
 Sistema-Estacionamento/
 ├── docs/
 ├── frontend/
-│   └── index.html
+│   ├── index.html
+│   ├── Dockerfile
+│   ├── .dockerignore
+│   └── nginx.conf
 ├── microsservicos/
 │   ├── clientes-veiculos-service/
 │   ├── vagas-service/
@@ -96,6 +100,8 @@ Sistema-Estacionamento/
 │   ├── movimentacao-service/
 │   ├── banco-reservas/
 │   └── banco-movimentacao/
+├── .env.example
+├── docker-compose.yml
 ├── .gitignore
 └── README.md
 ```
@@ -205,7 +211,99 @@ O fluxo de reservas também utiliza os serviços de Clientes e Veículos, Vagas,
 - **Heterogeneidade tecnológica:** utilização de diferentes linguagens e tecnologias em uma mesma arquitetura.
 - **Modularidade:** organização dos serviços em componentes independentes.
 
-## Como Executar
+## Como Executar com Docker Compose (recomendado)
+
+### Pré-requisitos
+
+- Git
+- Docker com Docker Compose v2 (Docker Desktop no Windows, ou Docker Engine com o plugin Compose no Linux).
+- Espaço em disco e memória suficientes para as imagens e os 13 containers.
+
+Não é necessário instalar Java, Python, .NET ou os bancos de dados diretamente no computador para esta modalidade.
+
+### 1. Clonar o repositório
+
+```bash
+git clone https://github.com/samuelbatistaoliveira/Sistema-Estacionamento.git
+cd Sistema-Estacionamento
+```
+
+### 2. Configurar as credenciais
+
+Na raiz do projeto, crie o arquivo `.env` a partir de `.env.example`. Execute apenas se ainda não existir um `.env`.
+
+Windows (PowerShell):
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Linux:
+
+```bash
+cp .env.example .env
+```
+
+Substitua os dez valores `ALTERAR` por senhas fortes, aleatórias e distintas. Recomenda-se utilizar senhas hexadecimais de 48 caracteres para evitar problemas de interpretação nos arquivos de configuração.
+
+| Variáveis | Finalidade |
+|---|---|
+| `MYSQL_TARIFACAO_ROOT_PASSWORD`, `MYSQL_TARIFACAO_PASSWORD` | Banco de Tarifação |
+| `MYSQL_PAGAMENTOS_ROOT_PASSWORD`, `MYSQL_PAGAMENTOS_PASSWORD` | Banco de Pagamentos |
+| `MYSQL_CLIENTES_ROOT_PASSWORD`, `MYSQL_CLIENTES_PASSWORD` | Banco de Clientes e Veículos |
+| `MYSQL_VAGAS_ROOT_PASSWORD`, `MYSQL_VAGAS_PASSWORD` | Banco de Vagas |
+| `POSTGRES_RESERVAS_PASSWORD` | Banco de Reservas |
+| `POSTGRES_MOVIMENTACAO_PASSWORD` | Banco de Movimentação |
+
+Nunca envie o `.env` ou suas cópias ao GitHub. Em bancos já inicializados, alterar o `.env` não altera automaticamente as senhas armazenadas no banco: a rotação deve ser realizada também no SGBD.
+
+### 3. Construir e iniciar o sistema
+
+```bash
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+O ambiente contém 13 containers: seis microsserviços, quatro bancos MySQL, dois bancos PostgreSQL e um frontend Nginx. Aguarde os seis bancos apresentarem `healthy` e os demais containers estarem em execução.
+
+### 4. Acessar o sistema
+
+Abra http://localhost:8090 no navegador. Clique em **Testar conexão** e confira os seis indicadores de disponibilidade.
+
+O Nginx encaminha as requisições às APIs pela rede interna do Docker, utilizando os prefixos abaixo. Os endpoints descritos anteriormente são relativos ao respectivo prefixo.
+
+| Microsserviço | Prefixo HTTP |
+|---|---|
+| Clientes e Veículos | `/api/clientes/` |
+| Vagas | `/api/vagas/` |
+| Tarifação | `/api/tarifacao/` |
+| Pagamentos | `/api/pagamentos/` |
+| Reservas | `/api/reservas/` |
+| Movimentação | `/api/movimentacao/` |
+
+Somente o frontend é publicado no host, em `127.0.0.1:8090`. As portas dos bancos e microsserviços permanecem internas à rede Docker. Para acesso externo em nuvem, será necessária configuração adicional de acesso seguro, preferencialmente HTTPS e controle de acesso.
+
+### 5. Gerenciar o ambiente
+
+| Comando | Finalidade |
+|---|---|
+| `docker compose ps` | Consultar o estado dos containers |
+| `docker compose logs --tail=100` | Consultar logs recentes |
+| `docker compose stop` | Parar os containers |
+| `docker compose start` | Iniciar os containers existentes |
+| `docker compose up -d --build` | Reconstruir e atualizar o ambiente |
+| `docker compose down` | Remover containers e rede, preservando volumes nomeados |
+
+### Persistência dos dados
+
+Cada banco possui um volume nomeado independente: `dados-clientes`, `dados-vagas`, `dados-tarifacao`, `dados-pagamentos`, `dados-reservas` e `dados-movimentacao`.
+
+Os scripts de inicialização dos bancos são executados na primeira inicialização de volumes vazios. Os serviços Java gerenciam suas tabelas por meio do Hibernate. Os healthchecks MySQL utilizam os usuários de aplicação; os PostgreSQL utilizam `pg_isready` para verificar disponibilidade.
+
+**Atenção:** não utilize `docker compose down -v` caso deseje preservar os dados. Esse comando remove os volumes do projeto. Volumes persistentes não substituem backups.
+
+## Como Executar Manualmente (alternativa para desenvolvimento)
 
 ### Pré-requisitos
 
@@ -385,6 +483,11 @@ Foram realizados testes locais envolvendo:
 - Cobrança de tempo excedente.
 - Prevenção de cobranças duplicadas por referência.
 - Integração com o frontend.
+- Inicialização dos 13 containers e verificação de saúde dos seis bancos.
+- Persistência dos registros após recriação dos containers e rotação das dez credenciais.
+- Validação do acesso administrativo dos quatro bancos MySQL.
+- Correção da apresentação de horários dos pagamentos (UTC na API e horário local no navegador).
+- Validação de mensagens de erro e recuperação após cálculo válido de tarifa.
 
 ## Status do Projeto
 
@@ -394,6 +497,9 @@ Foram realizados testes locais envolvendo:
 - [x] Integração com o frontend.
 - [x] Testes locais de integração.
 - [x] Atualização do diagrama de arquitetura.
+- [x] Containerização dos seis microsserviços e do frontend.
+- [x] Orquestração local com Docker Compose e Nginx.
+- [x] Validação da persistência após recriação dos containers.
 - [ ] Deploy na nuvem.
 - [ ] Validação do sistema em ambiente de nuvem.
 
@@ -402,6 +508,8 @@ Foram realizados testes locais envolvendo:
 O processamento de pagamentos é simulado, sem integração com instituições financeiras.
 
 O cancelamento de reservas confirmadas não realiza estorno automático.
+
+As APIs não possuem autenticação de usuários. A demonstração em nuvem deve utilizar somente dados fictícios e acesso controlado.
 
 O projeto possui finalidade acadêmica e não está preparado para utilização em produção sem a implementação de mecanismos adicionais de segurança.
 

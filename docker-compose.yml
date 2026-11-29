@@ -1,0 +1,252 @@
+﻿
+name: estacionamento
+
+services:
+
+  # ==================== BANCOS MYSQL ====================
+
+  banco-tarifacao:
+    image: mysql:8.4.9
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_TARIFACAO_ROOT_PASSWORD:?Senha obrigatoria}
+      MYSQL_DATABASE: estacionamento_tarifacao
+      MYSQL_USER: tarifacao_user
+      MYSQL_PASSWORD: ${MYSQL_TARIFACAO_PASSWORD:?Senha obrigatoria}
+    volumes:
+      - dados-tarifacao:/var/lib/mysql
+      - ./microsservicos/tarifacao-service/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" -D \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  banco-pagamentos:
+    image: mysql:8.4.9
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PAGAMENTOS_ROOT_PASSWORD:?Senha obrigatoria}
+      MYSQL_DATABASE: estacionamento_pagamentos
+      MYSQL_USER: pagamentos_user
+      MYSQL_PASSWORD: ${MYSQL_PAGAMENTOS_PASSWORD:?Senha obrigatoria}
+    volumes:
+      - dados-pagamentos:/var/lib/mysql
+      - ./microsservicos/pagamentos-service/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" -D \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  banco-clientes:
+    image: mysql:8.4.9
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_CLIENTES_ROOT_PASSWORD:?Senha obrigatoria}
+      MYSQL_DATABASE: clientes_db
+      MYSQL_USER: clientes_user
+      MYSQL_PASSWORD: ${MYSQL_CLIENTES_PASSWORD:?Senha obrigatoria}
+    volumes:
+      - dados-clientes:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" -D \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  banco-vagas:
+    image: mysql:8.4.9
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_VAGAS_ROOT_PASSWORD:?Senha obrigatoria}
+      MYSQL_DATABASE: vagas_db
+      MYSQL_USER: vagas_user
+      MYSQL_PASSWORD: ${MYSQL_VAGAS_PASSWORD:?Senha obrigatoria}
+    volumes:
+      - dados-vagas:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" -D \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+
+
+  # ==================== BANCOS POSTGRESQL ====================
+
+  banco-reservas:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: reservas_db
+      POSTGRES_USER: reservas
+      POSTGRES_PASSWORD: ${POSTGRES_RESERVAS_PASSWORD:?Senha obrigatoria}
+    volumes:
+      - dados-reservas:/var/lib/postgresql/data
+      - ./microsservicos/banco-reservas/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U reservas -d reservas_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  banco-movimentacao:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: movimentacao_db
+      POSTGRES_USER: movimentacao
+      POSTGRES_PASSWORD: ${POSTGRES_MOVIMENTACAO_PASSWORD:?Senha obrigatoria}
+    volumes:
+      - dados-movimentacao:/var/lib/postgresql/data
+      - ./microsservicos/banco-movimentacao/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U movimentacao -d movimentacao_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  # ==================== MICROSSERVICOS PYTHON ====================
+
+  tarifacao-service:
+    build: ./microsservicos/tarifacao-service
+    image: estacionamento-tarifacao:1.0
+    restart: unless-stopped
+    environment:
+      DB_HOST: banco-tarifacao
+      DB_PORT: "3306"
+      DB_USER: tarifacao_user
+      DB_PASSWORD: ${MYSQL_TARIFACAO_PASSWORD}
+      DB_NAME: estacionamento_tarifacao
+    depends_on:
+      banco-tarifacao:
+        condition: service_healthy
+
+  pagamentos-service:
+    build: ./microsservicos/pagamentos-service
+    image: estacionamento-pagamentos:1.0
+    restart: unless-stopped
+    environment:
+      DB_HOST: banco-pagamentos
+      DB_PORT: "3306"
+      DB_USER: pagamentos_user
+      DB_PASSWORD: ${MYSQL_PAGAMENTOS_PASSWORD}
+      DB_NAME: estacionamento_pagamentos
+    depends_on:
+      banco-pagamentos:
+        condition: service_healthy
+
+  # ==================== MICROSSERVICOS JAVA ====================
+
+  clientes-service:
+    build: ./microsservicos/clientes-veiculos-service
+    image: estacionamento-clientes:1.0
+    restart: unless-stopped
+    environment:
+      PORT: "8081"
+      DB_URL: jdbc:mysql://banco-clientes:3306/clientes_db
+      DB_USER: clientes_user
+      DB_PASSWORD: ${MYSQL_CLIENTES_PASSWORD}
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
+    depends_on:
+      banco-clientes:
+        condition: service_healthy
+
+  vagas-service:
+    build: ./microsservicos/vagas-service
+    image: estacionamento-vagas:1.0
+    restart: unless-stopped
+    environment:
+      PORT: "8082"
+      DB_URL: jdbc:mysql://banco-vagas:3306/vagas_db
+      DB_USER: vagas_user
+      DB_PASSWORD: ${MYSQL_VAGAS_PASSWORD}
+      CLIENTES_URL: http://clientes-service:8081
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
+    depends_on:
+      banco-vagas:
+        condition: service_healthy
+      clientes-service:
+        condition: service_started
+
+  # ==================== MICROSSERVICOS C# ====================
+
+  reservas-service:
+    build: ./microsservicos/reservas-service
+    image: estacionamento-reservas:1.0
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://0.0.0.0:8083
+      Urls: http://0.0.0.0:8083
+      ConnectionStrings__Reservas: "Host=banco-reservas;Port=5432;Database=reservas_db;Username=reservas;Password=${POSTGRES_RESERVAS_PASSWORD}"
+      Servicos__Cadastro: http://clientes-service:8081
+      Servicos__Vagas: http://vagas-service:8082
+      Servicos__Tarifacao: http://tarifacao-service:8000
+      Servicos__Pagamentos: http://pagamentos-service:8001
+    depends_on:
+      banco-reservas:
+        condition: service_healthy
+      clientes-service:
+        condition: service_started
+      vagas-service:
+        condition: service_started
+      tarifacao-service:
+        condition: service_started
+      pagamentos-service:
+        condition: service_started
+
+  movimentacao-service:
+    build: ./microsservicos/movimentacao-service
+    image: estacionamento-movimentacao:1.0
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://0.0.0.0:8084
+      Urls: http://0.0.0.0:8084
+      ConnectionStrings__Movimentacao: "Host=banco-movimentacao;Port=5432;Database=movimentacao_db;Username=movimentacao;Password=${POSTGRES_MOVIMENTACAO_PASSWORD}"
+      Servicos__Cadastro: http://clientes-service:8081
+      Servicos__Vagas: http://vagas-service:8082
+      Servicos__Reservas: http://reservas-service:8083
+      Servicos__Tarifacao: http://tarifacao-service:8000
+      Servicos__Pagamentos: http://pagamentos-service:8001
+    depends_on:
+      banco-movimentacao:
+        condition: service_healthy
+      clientes-service:
+        condition: service_started
+      vagas-service:
+        condition: service_started
+      reservas-service:
+        condition: service_started
+      tarifacao-service:
+        condition: service_started
+      pagamentos-service:
+        condition: service_started
+
+  # ==================== FRONTEND ====================
+
+  frontend:
+    build: ./frontend
+    image: estacionamento-frontend:1.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:80"
+    depends_on:
+      - clientes-service
+      - vagas-service
+      - tarifacao-service
+      - pagamentos-service
+      - reservas-service
+      - movimentacao-service
+
+# ==================== VOLUMES PERSISTENTES ====================
+
+volumes:
+  dados-tarifacao:
+  dados-pagamentos:
+  dados-clientes:
+  dados-vagas:
+  dados-reservas:
+  dados-movimentacao:

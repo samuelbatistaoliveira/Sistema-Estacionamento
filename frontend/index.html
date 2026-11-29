@@ -168,13 +168,17 @@ th{color:var(--suave);font-weight:600}
 
 <script>
 // Endereços padrão (rodando no próprio computador). Na nuvem, troque aqui ou no painel da página.
+var AMBIENTE_LOCAL =
+  ["localhost", "127.0.0.1"].includes(window.location.hostname) &&
+  window.location.port === "5500";
+
 var URLS = {
-  clientes: "http://localhost:8081",
-  vagas: "http://localhost:8082",
-  tarifacao: "http://localhost:8000",
-  pagamentos: "http://localhost:8001",
-  reservas: "http://localhost:8083",
-  movimentacao: "http://localhost:8084"
+  clientes: AMBIENTE_LOCAL ? "http://localhost:8081" : "/api/clientes",
+  vagas: AMBIENTE_LOCAL ? "http://localhost:8082" : "/api/vagas",
+  tarifacao: AMBIENTE_LOCAL ? "http://localhost:8000" : "/api/tarifacao",
+  pagamentos: AMBIENTE_LOCAL ? "http://localhost:8001" : "/api/pagamentos",
+  reservas: AMBIENTE_LOCAL ? "http://localhost:8083" : "/api/reservas",
+  movimentacao: AMBIENTE_LOCAL ? "http://localhost:8084" : "/api/movimentacao"
 };
 
 
@@ -217,7 +221,13 @@ async function chamar(nome, caminho, metodo, corpo) {
 // Envolve uma função para mostrar qualquer erro na tela
 function acao(fn) {
   return async function (ev) {
-    try { await fn(ev); } catch (e) { mostrar(e.message, "erro"); }
+    $("msg").innerHTML = "";
+
+    try {
+      await fn(ev);
+    } catch (e) {
+      mostrar(e.message, "erro");
+    }
   };
 }
 
@@ -368,8 +378,15 @@ async function carregarMovimentacoes(){var d=await api("movimentacao","/moviment
 async function movimentar(saida){var placa=$("mPlaca").value.trim().toUpperCase();if(!placa)throw new Error("Informe a placa.");var corpo={placa:placa};if(saida)corpo.metodoPagamento=$("mMetodo").value;var m=await api("movimentacao","/movimentacoes/"+(saida?"saida":"entrada"),"POST",corpo);mostrar(saida?"Saída registrada. Valor: "+moeda(m.valor):"Entrada registrada. Vaga ID "+m.vagaId,"ok");await carregarMovimentacoes();}
 /* ---------- Ligação dos botões ---------- */
 Object.keys(URLS).forEach(function(n) {
-  $("url-"+n).value=ler("url-"+n,URLS[n]);
-  $("url-" + n).onchange = function () { guardar("url-" + n, $("url-" + n).value.trim()); };
+  $("url-" + n).value = AMBIENTE_LOCAL
+    ? ler("url-" + n, URLS[n])
+    : URLS[n];
+
+  $("url-" + n).onchange = function () {
+    if (AMBIENTE_LOCAL) {
+      guardar("url-" + n, $("url-" + n).value.trim());
+    }
+  };
 });
 
 document.querySelectorAll(".aba").forEach(function (b) {
