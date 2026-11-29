@@ -1,4 +1,5 @@
 from decimal import Decimal
+from datetime import timezone
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -30,6 +31,15 @@ class CriarPagamento(BaseModel):
     )
     metodo: str
 
+def formatar_pagamento(pagamento):
+    dados = dict(pagamento)
+
+    if dados.get("data_pagamento") is not None:
+        dados["data_pagamento"] = dados["data_pagamento"].replace(
+            tzinfo=timezone.utc
+        )
+
+    return dados
 
 @app.get("/")
 def inicio():
@@ -45,7 +55,7 @@ def listar_pagamentos():
             text("SELECT * FROM pagamentos")
         ).mappings().all()
 
-        return [dict(pagamento) for pagamento in resultado]
+        return [formatar_pagamento(pagamento) for pagamento in resultado]
 
 
 @app.get("/pagamentos/{id}")
@@ -62,7 +72,7 @@ def consultar_pagamento(id: int):
                 detail="Pagamento não encontrado"
             )
 
-        return dict(resultado)
+        return formatar_pagamento(resultado)
 
 
 @app.post("/pagamentos", status_code=201)
@@ -100,7 +110,7 @@ def criar_pagamento(dados: CriarPagamento):
                         :valor,
                         :metodo,
                         'APROVADO',
-                        NOW()
+                        UTC_TIMESTAMP()
                     )
                 """),
                 {
