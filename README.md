@@ -6,7 +6,7 @@
 
 **[Acessar o Sistema de Estacionamento](https://sistema-estacionamento.chilecentral.cloudapp.azure.com/)**
 
-A aplicação está hospedada no Microsoft Azure e possui acesso protegido por HTTPS e autenticação HTTP Basic. As credenciais de demonstração devem ser solicitadas aos integrantes da equipe e compartilhadas de forma privada. A disponibilidade depende de a máquina virtual estar em execução.
+A aplicação está hospedada no Microsoft Azure e possui acesso público via HTTPS, sem exigência de usuário e senha. A disponibilidade depende de a máquina virtual estar em execução. Utilize exclusivamente dados fictícios.
 
 ## Sobre o Projeto
 
@@ -485,7 +485,7 @@ O deploy foi realizado em 29/11/2026 utilizando uma máquina virtual Azure for S
 | Orquestração | Docker Compose — 13 containers |
 | Proxy reverso | Nginx no host e Nginx no container frontend |
 | Certificado TLS | Let's Encrypt, emitido com Certbot |
-| Controle de acesso | HTTP Basic Auth sobre HTTPS |
+| Controle de acesso | Público via HTTPS, sem autenticação |
 | Persistência | Seis volumes independentes para os bancos de dados |
 
 ### Arquitetura de implantação
@@ -513,11 +513,11 @@ O diagrama acima representa a implantação e o acesso externo. A comunicação 
 ### Segurança e acesso
 
 - Porta 80: redirecionamento para HTTPS e validação do certificado pelo Let's Encrypt.
-- Porta 443: acesso HTTPS protegido por usuário e senha.
+- Porta 443: acesso público via HTTPS, sem usuário e senha.
 - Porta 22: administração remota por SSH.
 - Portas dos bancos e microsserviços não publicadas diretamente na internet.
 - Credenciais dos bancos configuradas em arquivo `.env` local à VM, fora do Git.
-- Renovação automática do certificado agendada pelo Certbot; teste de renovação e recarregamento automático do Nginx ainda pendentes de validação.
+- Renovação automática do certificado agendada pelo Certbot (temporizador habilitado e ativo); simulação de renovação e script de recarregamento do Nginx testados com sucesso.
 
 O certificado foi emitido em 29/11/2026, com validade inicial até 27/02/2027. A demonstração utiliza exclusivamente dados fictícios e pagamentos simulados.
 
@@ -565,7 +565,7 @@ Em 29/11/2026, foram concluídos os 12 cenários planejados de validação funci
 
 **Resultado: 12/12 cenários funcionais aprovados.** Ao final, a reserva estava concluída, as duas vagas estavam livres e havia dois pagamentos simulados aprovados de R$ 5,00 cada. Os testes também confirmaram a apresentação do horário local dos pagamentos no navegador.
 
-Foram validados ainda o redirecionamento HTTP para HTTPS (301), a rejeição de acesso sem autenticação (401) e o acesso externo pelo navegador. Esses resultados não equivalem a testes de carga, auditoria de segurança ou certificação para produção.
+Foram validados ainda o redirecionamento HTTP para HTTPS (301), o acesso externo pelo navegador e, após a remoção da autenticação HTTP Basic, o acesso público via HTTPS (200 OK). Esses resultados não equivalem a testes de carga, auditoria de segurança ou certificação para produção.
 
 ## Status do Projeto
 
@@ -580,8 +580,8 @@ Foram validados ainda o redirecionamento HTTP para HTTPS (301), a rejeição de 
 - [x] Validação da persistência após recriação dos containers.
 - [x] Deploy na nuvem — Microsoft Azure.
 - [x] Validação do sistema em ambiente de nuvem — 12/12 cenários funcionais.
-- [x] Configuração de HTTPS e autenticação no proxy reverso.
-- [ ] Validação da renovação automática do certificado e recarregamento do Nginx.
+- [x] Configuração de HTTPS e acesso público no proxy reverso.
+- [x] Validação da simulação de renovação do certificado e do script de recarregamento do Nginx.
 
 ## Limitações
 
@@ -589,7 +589,7 @@ O processamento de pagamentos é simulado, sem integração com instituições f
 
 O cancelamento de reservas confirmadas não realiza estorno automático.
 
-As APIs não possuem autenticação própria de usuários. No ambiente Azure, o acesso externo ao frontend e às APIs é protegido por HTTP Basic Auth sobre HTTPS no Nginx. A demonstração deve utilizar somente dados fictícios e acesso controlado.
+As APIs não possuem autenticação própria de usuários. No ambiente Azure, o frontend e as rotas das APIs acessíveis pelo proxy Nginx estão disponíveis publicamente via HTTPS, sem autenticação. Qualquer visitante pode consultar ou alterar dados pelas operações disponíveis. A demonstração deve utilizar somente dados fictícios; o ambiente não é adequado para produção.
 
 O projeto possui finalidade acadêmica e não está preparado para utilização em produção sem a implementação de mecanismos adicionais de segurança.
 
