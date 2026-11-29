@@ -2,6 +2,12 @@
 
 > Projeto acadêmico da disciplina de **Projeto de Arquitetura de Sistemas** — Ciência da Computação, UNIFOR.
 
+## Acesso ao Sistema na Nuvem
+
+**[Acessar o Sistema de Estacionamento](https://sistema-estacionamento.chilecentral.cloudapp.azure.com/)**
+
+A aplicação está hospedada no Microsoft Azure e possui acesso protegido por HTTPS e autenticação HTTP Basic. As credenciais de demonstração devem ser solicitadas aos integrantes da equipe e compartilhadas de forma privada. A disponibilidade depende de a máquina virtual estar em execução.
+
 ## Sobre o Projeto
 
 O Sistema de Estacionamento tem como objetivo gerenciar clientes, veículos, vagas, reservas, movimentações e pagamentos de um estacionamento.
@@ -282,7 +288,7 @@ O Nginx encaminha as requisições às APIs pela rede interna do Docker, utiliza
 | Reservas | `/api/reservas/` |
 | Movimentação | `/api/movimentacao/` |
 
-Somente o frontend é publicado no host, em `127.0.0.1:8090`. As portas dos bancos e microsserviços permanecem internas à rede Docker. Para acesso externo em nuvem, será necessária configuração adicional de acesso seguro, preferencialmente HTTPS e controle de acesso.
+Somente o frontend é publicado no host, em `127.0.0.1:8090`. As portas dos bancos e microsserviços permanecem internas à rede Docker. No ambiente Azure, um Nginx adicional no host disponibiliza o frontend por HTTPS com controle de acesso.
 
 ### 5. Gerenciar o ambiente
 
@@ -466,6 +472,55 @@ http://localhost:5500
 
 Para o funcionamento completo do sistema, os seis microsserviços e seus respectivos bancos de dados devem estar em execução.
 
+## Deploy na Nuvem — Microsoft Azure
+
+O deploy foi realizado em 29/11/2026 utilizando uma máquina virtual Azure for Students.
+
+| Componente | Configuração |
+|---|---|
+| Provedor | Microsoft Azure |
+| Região | Chile Central |
+| Máquina virtual | Standard_B2as_v2 — 2 vCPUs, 8 GiB de RAM |
+| Sistema operacional | Ubuntu Server 24.04 LTS |
+| Orquestração | Docker Compose — 13 containers |
+| Proxy reverso | Nginx no host e Nginx no container frontend |
+| Certificado TLS | Let's Encrypt, emitido com Certbot |
+| Controle de acesso | HTTP Basic Auth sobre HTTPS |
+| Persistência | Seis volumes independentes para os bancos de dados |
+
+### Arquitetura de implantação
+
+```mermaid
+flowchart TD
+    U[Navegador] -->|HTTPS 443| N[Nginx na VM Azure]
+    N -->|127.0.0.1:8090| F[Frontend Nginx no Docker]
+    F --> C[Clientes e Veículos]
+    F --> V[Vagas]
+    F --> T[Tarifação]
+    F --> P[Pagamentos]
+    F --> R[Reservas]
+    F --> M[Movimentação]
+    C --> BC[(MySQL Clientes)]
+    V --> BV[(MySQL Vagas)]
+    T --> BT[(MySQL Tarifação)]
+    P --> BP[(MySQL Pagamentos)]
+    R --> BR[(PostgreSQL Reservas)]
+    M --> BM[(PostgreSQL Movimentação)]
+```
+
+O diagrama acima representa a implantação e o acesso externo. A comunicação entre os microsserviços está detalhada no diagrama de arquitetura apresentado anteriormente.
+
+### Segurança e acesso
+
+- Porta 80: redirecionamento para HTTPS e validação do certificado pelo Let's Encrypt.
+- Porta 443: acesso HTTPS protegido por usuário e senha.
+- Porta 22: administração remota por SSH.
+- Portas dos bancos e microsserviços não publicadas diretamente na internet.
+- Credenciais dos bancos configuradas em arquivo `.env` local à VM, fora do Git.
+- Renovação automática do certificado agendada pelo Certbot; teste de renovação e recarregamento automático do Nginx ainda pendentes de validação.
+
+O certificado foi emitido em 29/11/2026, com validade inicial até 27/02/2027. A demonstração utiliza exclusivamente dados fictícios e pagamentos simulados.
+
 ## Testes e Validação
 
 Foram realizados testes locais envolvendo:
@@ -489,6 +544,29 @@ Foram realizados testes locais envolvendo:
 - Correção da apresentação de horários dos pagamentos (UTC na API e horário local no navegador).
 - Validação de mensagens de erro e recuperação após cálculo válido de tarifa.
 
+### Testes funcionais na nuvem
+
+Em 29/11/2026, foram concluídos os 12 cenários planejados de validação funcional pelo frontend hospedado no Azure.
+
+| Nº | Cenário | Resultado |
+|---|---|---|
+| 1 | Conexão com os seis microsserviços | Aprovado |
+| 2 | Cadastro de cliente | Aprovado |
+| 3 | Cadastro e consulta de veículo | Aprovado |
+| 4 | Cadastro de vagas para carro e moto | Aprovado |
+| 5 | Cálculo de tarifas: carro 90 min, moto 90 min e carro 30 min | Aprovado |
+| 6 | Entrada de veículo e ocupação automática da vaga | Aprovado |
+| 7 | Saída de veículo e cálculo da permanência | Aprovado |
+| 8 | Registro de pagamento simulado via PIX | Aprovado |
+| 9 | Liberação automática da vaga | Aprovado |
+| 10 | Criação de reserva com cálculo de tarifa | Aprovado |
+| 11 | Confirmação de reserva mediante pagamento simulado | Aprovado |
+| 12 | Entrada e saída com reserva, sem cobrança adicional dentro do período contratado | Aprovado |
+
+**Resultado: 12/12 cenários funcionais aprovados.** Ao final, a reserva estava concluída, as duas vagas estavam livres e havia dois pagamentos simulados aprovados de R$ 5,00 cada. Os testes também confirmaram a apresentação do horário local dos pagamentos no navegador.
+
+Foram validados ainda o redirecionamento HTTP para HTTPS (301), a rejeição de acesso sem autenticação (401) e o acesso externo pelo navegador. Esses resultados não equivalem a testes de carga, auditoria de segurança ou certificação para produção.
+
 ## Status do Projeto
 
 - [x] Desenvolvimento dos seis microsserviços.
@@ -500,8 +578,10 @@ Foram realizados testes locais envolvendo:
 - [x] Containerização dos seis microsserviços e do frontend.
 - [x] Orquestração local com Docker Compose e Nginx.
 - [x] Validação da persistência após recriação dos containers.
-- [ ] Deploy na nuvem.
-- [ ] Validação do sistema em ambiente de nuvem.
+- [x] Deploy na nuvem — Microsoft Azure.
+- [x] Validação do sistema em ambiente de nuvem — 12/12 cenários funcionais.
+- [x] Configuração de HTTPS e autenticação no proxy reverso.
+- [ ] Validação da renovação automática do certificado e recarregamento do Nginx.
 
 ## Limitações
 
@@ -509,7 +589,7 @@ O processamento de pagamentos é simulado, sem integração com instituições f
 
 O cancelamento de reservas confirmadas não realiza estorno automático.
 
-As APIs não possuem autenticação de usuários. A demonstração em nuvem deve utilizar somente dados fictícios e acesso controlado.
+As APIs não possuem autenticação própria de usuários. No ambiente Azure, o acesso externo ao frontend e às APIs é protegido por HTTP Basic Auth sobre HTTPS no Nginx. A demonstração deve utilizar somente dados fictícios e acesso controlado.
 
 O projeto possui finalidade acadêmica e não está preparado para utilização em produção sem a implementação de mecanismos adicionais de segurança.
 
